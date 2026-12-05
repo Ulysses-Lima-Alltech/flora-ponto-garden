@@ -14,7 +14,7 @@ const actions = [
 export function HomePage() {
   return (
     <div className="home-page home-page--club">
-      <HomeActionCard title="Escanear produto" description="Aponte o código de barras ou QR Code para consultar preços e informações." to="/scanner" icon={ScanLine} tone="soft" variant="scanner" />
+      <HomeActionCard title="Escanear produto" description="Aponte o código de barras ou QR Code para consultar informações sobre o produto." to="/scanner" icon={ScanLine} tone="soft" variant="scanner" />
       <p className="flora-greeting">Olá! Eu sou a <span>Flora</span></p>
       <section className="home-layout home-layout--centered" aria-label="Como a Flora pode ajudar">
         <div className="home-action-column">
