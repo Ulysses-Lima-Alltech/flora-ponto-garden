@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Flora — Simulador Gertec 10,1"</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#172c23;color:#fff;font:14px Arial,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh}header{padding:10px 12px;text-align:center;line-height:1.4}header a{color:#dcebc9}#stage{display:grid;place-items:center;overflow:hidden;min-height:0}#frame{position:relative;overflow:hidden;box-shadow:0 0 0 1px #627368,0 8px 24px #0005}iframe{border:0;width:800px;height:1280px;position:absolute;top:0;left:0;transform-origin:top left;background:#faf7ee}
+</style></head><body><header><strong>Gertec 10,1" • 800 × 1280 px • Retrato (5:8)</strong> <span id="scale"></span> · <a href="./">Abrir aplicativo</a></header><main id="stage"><div id="frame"><iframe title="Flora — viewport de 800 por 1280 pixels" src="./"></iframe></div></main><script>
+const stage=document.getElementById('stage'),frame=document.getElementById('frame'),app=frame.querySelector('iframe');
+function fit(){const s=Math.min(stage.clientWidth/800,stage.clientHeight/1280,1);frame.style.width=800*s+'px';frame.style.height=1280*s+'px';app.style.transform='scale('+s+')';document.getElementById('scale').textContent='• Escala '+Math.round(s*100)+'%';}
+new ResizeObserver(fit).observe(stage);fit();
+</script></body></html>

@@ -1,0 +1,3 @@
+# Simulação Gertec 10,1"
+O painel físico informado é 1280x800; em retrato são 800x1280 (5:8). A aplicação web em desktop mantém essa proporção; no Android nativo ocupa toda a WebView. Os tamanhos da home são relativos ao contêiner real e não à janela externa.
+Após npm run dev, abra http://localhost:5173/totem-preview.html. O iframe possui viewport CSS de 800x1280, escalado uniformemente para caber no monitor. É a aplicação real, não uma captura de tela. Teste também 600x960 e 480x768 no DevTools, pois a densidade do Android pode alterar o viewport lógico. Em janelas excepcionalmente curtas, a rolagem de segurança evita ocultar ações.
