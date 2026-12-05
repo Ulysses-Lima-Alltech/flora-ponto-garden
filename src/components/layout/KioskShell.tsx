@@ -5,6 +5,8 @@ import { BrandPlaceholder } from '../flora/BrandPlaceholder'
 import { FloraHeaderAvatar } from '../flora/FloraHeaderAvatar'
 import { BottomNavigation } from '../navigation/BottomNavigation'
 import { InactivityController } from '../kiosk/InactivityController'
+import { isMobileApp } from '../../lib/appVariant'
+import { MobileSessionRestorer } from '../access/MobileSessionRestorer'
 import { KioskViewport } from '../kiosk/KioskViewport'
 
 export function KioskShell({ children }: { children: ReactNode }) {
@@ -20,5 +22,5 @@ export function KioskShell({ children }: { children: ReactNode }) {
     return () => window.cancelAnimationFrame(animationFrame)
   }, [pathname])
 
-  return <KioskViewport><InactivityController /><div className="kiosk-shell"><main ref={mainRef} className={`kiosk-main ${isHome ? 'kiosk-main--home' : ''}`}><header className="app-header"><BrandPlaceholder />{!isHome && <FloraHeaderAvatar />}<AudioControl /></header><div className={`kiosk-content ${isHome ? 'kiosk-content--home' : ''}`}>{children}</div></main><BottomNavigation /></div></KioskViewport>
+  return <KioskViewport>{isMobileApp ? <MobileSessionRestorer /> : <InactivityController />}<div className={`kiosk-shell${isMobileApp ? ' kiosk-shell--mobile' : ''}`}><main ref={mainRef} className={`kiosk-main ${isHome ? 'kiosk-main--home' : ''}`}><header className="app-header"><BrandPlaceholder />{!isHome && <FloraHeaderAvatar />}<AudioControl /></header><div className={`kiosk-content ${isHome ? 'kiosk-content--home' : ''}`}>{children}</div></main><BottomNavigation /></div></KioskViewport>
 }

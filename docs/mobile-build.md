@@ -1,0 +1,5 @@
+# Flora pessoal Android
+O build mobile usa o pacote br.com.pontogarden.flora.mobile (instalável ao lado do totem), câmera ML Kit e sessão Firebase persistente, sem timeout de inatividade. A variante Gertec continua com 90 segundos e sem Google.
+No Firebase existente, habilite Google, registre Android com o application ID mobile e SHA-1/SHA-256 da assinatura real (gradlew signingReport). Use o ID OAuth **Web** do provedor Google em VITE_GOOGLE_WEB_CLIENT_ID no .env.local (ID público, nunca client secret). A ponte Credential Manager retorna o ID token Google, trocado por credencial Firebase; a API valida token Firebase e email confirmado. Primeiro Google exige nome e WhatsApp e consentimento opcional. Nenhum segredo JRS/Admin no app.
+Compile: npm run build:mobile; npx cap sync android; cd android; .\gradlew.bat assembleMobileDebug. O diretório web compartilhado exige novo build/sync antes de alternar para assembleTotemDebug.
+Teste login email, Google novo/existente, cadastro, logout, reinício do app, perda de rede, conta revogada, câmera e manual, layout e regressão Gertec. Não considere homologado sem teste real. Para produção registre SHA da chave release.

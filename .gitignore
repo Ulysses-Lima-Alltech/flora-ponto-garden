@@ -15,6 +15,7 @@ dist-ssr
 .env.*
 !.env.example
 !.env.totem
+!.env.mobile
 
 # Android build artifacts and local SDK configuration
 android/local.properties

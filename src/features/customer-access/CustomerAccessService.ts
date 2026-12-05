@@ -1,5 +1,7 @@
-import { createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
+import { GoogleAuthProvider, signInWithCredential, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
 import { existingKioskAuth, getKioskAuth } from '../../lib/firebaseClient'
+import { isMobileApp } from '../../lib/appVariant'
+import { getGoogleIdToken, clearGoogleState } from '../../lib/nativeGoogle'
 import type { CustomerAccount, CustomerPurchase, NewCustomerInput, PersonalizedTip } from '../../types/customer'
 
 const baseUrl = (import.meta.env.VITE_FLORA_API_URL || 'http://127.0.0.1:3001').replace(/\/+$/, '')
@@ -48,8 +50,48 @@ export async function endAuthSession() {
   generation++
   const auth = existingKioskAuth()
   if (auth) await signOut(auth)
+  if (isMobileApp) await clearGoogleState()
+}
+export async function restoreMobileProfile(signal: AbortSignal): Promise<CustomerAccount | null> {
+  if (!isMobileApp || busy) return null
+  const epoch = generation
+  const auth = getKioskAuth()
+  await auth.authStateReady()
+  if (busy || signal.aborted || epoch !== generation) return null
+  const user = auth.currentUser
+  if (!user?.emailVerified) return null
+  const result = await profileRequest(user, '', signal)
+  check(signal, epoch)
+  return auth.currentUser?.uid === user.uid ? result.data ?? null : null
 }
 export const customerAccessService = {
+  loginGoogle(signal: AbortSignal) {
+    return withAuth(signal, async epoch => {
+      const token = await getGoogleIdToken()
+      check(signal, epoch)
+      const { user } = await signInWithCredential(getKioskAuth(), GoogleAuthProvider.credential(token))
+      check(signal, epoch)
+      if (!user.emailVerified) throw new CustomerAccessError('email-unverified', 'Conta Google sem e-mail confirmado.')
+      try {
+        const result = await profileRequest(user, '', signal)
+        return result.data ?? null
+      } catch (error) {
+        if (error instanceof CustomerAccessError && error.code === 'profile-missing') return null
+        throw error
+      }
+    }, true)
+  },
+  completeGoogleProfile(input: Pick<NewCustomerInput, 'fullName' | 'phone' | 'marketingConsent'>, signal: AbortSignal) {
+    return withAuth(signal, async epoch => {
+      const user = getKioskAuth().currentUser
+      if (!isMobileApp || !user?.emailVerified || !user.providerData.some(p => p.providerId === 'google.com')) throw new CustomerAccessError('session', 'Entre novamente com o Google.')
+      await profileRequest(user, '', signal, { ...input, consentVersion: CONSENT_VERSION })
+      check(signal, epoch)
+      const result = await profileRequest(user, '', signal)
+      if (!result.data) throw new CustomerAccessError('backend', 'Cadastro indisponível.')
+      return result.data
+    }, true)
+  },
   login(email: string, password: string, signal: AbortSignal) {
     return withAuth(signal, async epoch => {
       const { user } = await signInWithEmailAndPassword(getKioskAuth(), email, password)
@@ -100,6 +142,9 @@ export const customerAccessService = {
 export function accessErrorMessage(error: unknown) {
   if (error instanceof CustomerAccessError) return error.message
   const code = (error as { code?: string } | null)?.code
+  if (code === 'GOOGLE_CANCELLED') return 'Login Google cancelado.'
+  if (code === 'GOOGLE_FAILED') return 'Não foi possível acessar a conta Google. Tente novamente ou use e-mail e senha.'
+  if (code === 'auth/account-exists-with-different-credential') return 'Já existe uma conta com esse e-mail. Entre pelo método original.'
   if (code === 'auth/email-already-in-use') return 'Não foi possível criar esta conta. Se já possui cadastro, entre ou recupere sua senha.'
   if (['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'].includes(code ?? '')) return 'E-mail ou senha inválidos.'
   if (code === 'auth/weak-password') return 'Escolha uma senha mais forte.'

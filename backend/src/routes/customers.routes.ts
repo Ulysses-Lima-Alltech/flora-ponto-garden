@@ -43,7 +43,8 @@ customersRouter.use(async (req, res, next) => {
   try { app = adminApp() } catch { res.status(503).json({ success: false }); return }
   try {
     const identity = await getAuth(app).verifyIdToken(token, true)
-    if (!identity.email || identity.firebase.sign_in_provider !== 'password') {
+    const provider = identity.firebase.sign_in_provider
+    if (!identity.email || (provider !== 'password' && !(provider === 'google.com' && identity.email_verified))) {
       res.status(403).json({ success: false }); return
     }
     res.locals.identity = identity
@@ -84,7 +85,7 @@ customersRouter.post('/me', async (req, res) => {
         firstName: fullName.trim().split(/\s+/)[0], fullName: fullName.trim(),
         phone, whatsapp: '+55' + phone, email: identity.email,
         createdAt: new Date().toISOString(), createdAtServer: FieldValue.serverTimestamp(),
-        source: 'flora-kiosk', marketingConsent, consentVersion,
+        source: identity.firebase.sign_in_provider === 'google.com' ? 'flora-mobile-google' : 'flora', marketingConsent, consentVersion,
         consentAt: marketingConsent ? FieldValue.serverTimestamp() : null,
         whatsappVerified: false,
         clubStatus: marketingConsent ? 'pending_verification' : 'not_enrolled',

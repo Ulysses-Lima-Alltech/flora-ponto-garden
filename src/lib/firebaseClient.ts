@@ -1,5 +1,7 @@
 import { getApps, initializeApp } from 'firebase/app'
-import { initializeAuth, inMemoryPersistence, type Auth } from 'firebase/auth'
+import { initializeAuth, inMemoryPersistence, indexedDBLocalPersistence, browserLocalPersistence, type Auth } from 'firebase/auth'
+
+import { isMobileApp } from './appVariant'
 
 const config = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -15,7 +17,7 @@ export function getKioskAuth(): Auth {
   if (!isFirebaseConfigured) throw new Error('Autenticação temporariamente indisponível.')
   if (!auth) {
     const app = getApps().find(item => item.name === 'flora-kiosk-auth') ?? initializeApp(config, 'flora-kiosk-auth')
-    auth = initializeAuth(app, { persistence: inMemoryPersistence })
+    auth = initializeAuth(app, { persistence: isMobileApp ? [indexedDBLocalPersistence, browserLocalPersistence] : inMemoryPersistence })
   }
   return auth
 }

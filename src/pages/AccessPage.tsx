@@ -8,9 +8,12 @@ import type { Product } from '../types/catalog'
 import { accessErrorMessage, CustomerAccessError, customerAccessService, endAuthSession } from '../features/customer-access/CustomerAccessService'
 import { useKioskStore } from '../store/useKioskStore'
 import { digitsOnly, formatBrazilianPhone } from '../utils/phone'
+import { canUseGoogle } from '../lib/nativeGoogle'
+import { getKioskAuth } from '../lib/firebaseClient'
+import { isMobileApp } from '../lib/appVariant'
 import './home-club.css'
 
-type Mode = 'login' | 'register' | 'complete' | 'reset'
+type Mode = 'login' | 'register' | 'complete' | 'google-complete' | 'reset'
 
 export function AccessPage({ club = false }: { club?: boolean }) {
   const navigate = useNavigate()
@@ -36,6 +39,15 @@ export function AccessPage({ club = false }: { club?: boolean }) {
 
   useEffect(() => {
     live.current = true
+    if (isMobileApp && canUseGoogle) {
+      const auth = getKioskAuth()
+      void auth.authStateReady().then(() => {
+        const user = auth.currentUser
+        if (live.current && !useKioskStore.getState().activeCustomer && user?.emailVerified && user.providerData.some(p => p.providerId === 'google.com')) {
+          setMode('google-complete'); setName(user.displayName ?? ''); setEmail(user.email ?? '')
+        }
+      }).catch(() => undefined)
+    }
     return () => { live.current = false; pending.current?.abort() }
   }, [])
 
@@ -60,8 +72,8 @@ export function AccessPage({ club = false }: { club?: boolean }) {
     event.preventDefault()
     const address = email.trim()
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) { setError('Informe um e-mail válido.'); return }
-    if (mode !== 'reset' && !password) { setError('Informe sua senha.'); return }
-    if (mode === 'register' || mode === 'complete') {
+    if (mode !== 'reset' && mode !== 'google-complete' && !password) { setError('Informe sua senha.'); return }
+    if (mode === 'register' || mode === 'complete' || mode === 'google-complete') {
       if (name.trim().length < 2 || !/^[1-9]{2}9[0-9]{8}$/.test(phone)) { setError('Informe seu nome e um WhatsApp válido com DDD.'); return }
       if (mode === 'register' && (password.length < 8 || password !== confirm)) { setError('Use pelo menos 8 caracteres e confirme a senha corretamente.'); return }
     }
@@ -71,6 +83,9 @@ export function AccessPage({ club = false }: { club?: boolean }) {
       if (mode === 'reset') {
         await customerAccessService.resetPassword(address)
         if (!controller.signal.aborted) { changeMode('login'); setEmail(''); setNotice('Se o e-mail estiver cadastrado, você receberá as instruções para redefinir sua senha.'); }
+      } else if (mode === 'google-complete') {
+        const result = await customerAccessService.completeGoogleProfile({ fullName: name.trim(), phone, marketingConsent: consent }, controller.signal)
+        if (!controller.signal.aborted) { startSession(result); clearSecrets(); setEmail('') }
       } else if (mode === 'login') {
         const result = await customerAccessService.login(address, password, controller.signal)
         if (controller.signal.aborted) { await endAuthSession(); return }
@@ -93,6 +108,20 @@ export function AccessPage({ club = false }: { club?: boolean }) {
         clearSecrets()
       }
     } finally { finish(controller) }
+  }
+
+  async function loginGoogle() {
+    const controller = begin()
+    if (!controller) return
+    try {
+      const result = await customerAccessService.loginGoogle(controller.signal)
+      if (controller.signal.aborted) return
+      if (result) { startSession(result); clearSecrets(); setEmail(''); return }
+      const user = getKioskAuth().currentUser
+      changeMode('google-complete'); setName(user?.displayName ?? ''); setEmail(user?.email ?? '')
+      setNotice('Complete seu cadastro com o WhatsApp para continuar.')
+    } catch (err) { if (!controller.signal.aborted) setError(accessErrorMessage(err)) }
+    finally { finish(controller) }
   }
 
   async function resend() {
@@ -140,18 +169,18 @@ export function AccessPage({ club = false }: { club?: boolean }) {
       <CustomerAccountPanel customer={customer} purchases={[]} tips={[]} recommendedProducts={[]} favoriteProducts={favorites} viewedProducts={viewed} isLoading={false} onEndAccess={() => void leave()} />
     </section>
   }
-  const registering = mode === 'register' || mode === 'complete'
+  const registering = mode === 'register' || mode === 'complete' || mode === 'google-complete'
   return <section className="content-page">
     <PageHeader title={title} />
     <form className="club-panel auth-panel" autoComplete="off" onSubmit={submit}>
-      <h2>{mode === 'reset' ? 'Recuperar senha' : mode === 'complete' ? 'Completar cadastro' : registering ? 'Crie sua conta' : 'Entre na sua conta'}</h2>
+      <h2>{mode === 'reset' ? 'Recuperar senha' : (mode === 'complete' || mode === 'google-complete') ? 'Completar cadastro' : registering ? 'Crie sua conta' : 'Entre na sua conta'}</h2>
       <p>{registering ? 'Um cadastro para o Meu Acesso e o Clube de descontos.' : mode === 'reset' ? 'Receba as instruções no seu e-mail pessoal.' : 'Use seu e-mail e sua senha para acessar a Flora.'}</p>
       {registering && <>
         <label className="club-field">Nome completo<input required maxLength={80} minLength={2} value={name} onChange={e => setName(e.target.value)} disabled={busy} /></label>
         <label className="club-field">WhatsApp com DDD<input required type="tel" inputMode="tel" maxLength={15} value={formatBrazilianPhone(phone)} onChange={e => setPhone(digitsOnly(e.target.value))} disabled={busy} /></label>
       </>}
-      <label className="club-field">E-mail<input required type="email" inputMode="email" autoCapitalize="none" spellCheck={false} value={email} onChange={e => setEmail(e.target.value)} disabled={busy} /></label>
-      {mode !== 'reset' && <>
+      <label className="club-field">E-mail<input readOnly={mode === 'google-complete'} required type="email" inputMode="email" autoCapitalize="none" spellCheck={false} value={email} onChange={e => setEmail(e.target.value)} disabled={busy} /></label>
+      {mode !== 'reset' && mode !== 'google-complete' && <>
         <label className="club-field">Senha<input required type={showPassword ? 'text' : 'password'} autoComplete="off" autoCapitalize="none" spellCheck={false} value={password} onChange={e => setPassword(e.target.value)} disabled={busy} minLength={mode === 'register' ? 8 : undefined} /></label>
         {mode === 'register' && <label className="club-field">Confirmar senha<input required type={showPassword ? 'text' : 'password'} autoComplete="off" value={confirm} onChange={e => setConfirm(e.target.value)} disabled={busy} /></label>}
         <label className="club-consent"><input type="checkbox" checked={showPassword} onChange={e => setShowPassword(e.target.checked)} disabled={busy} /><span>Mostrar senha</span></label>
@@ -163,12 +192,13 @@ export function AccessPage({ club = false }: { club?: boolean }) {
       {error && <p className="club-error" role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       <TouchButton type="submit" disabled={busy}>{busy ? 'Aguarde...' : mode === 'reset' ? 'Enviar instruções' : registering ? 'Criar minha conta' : 'Entrar'}</TouchButton>
+      {canUseGoogle && (mode === 'login' || mode === 'register') && <TouchButton type="button" variant="secondary" className="google-login-button" disabled={busy} onClick={() => void loginGoogle()}>Continuar com Google</TouchButton>}
       {mode === 'login' && <>
         {canResend && <TouchButton type="button" variant="secondary" disabled={busy} onClick={() => void resend()}>Reenviar confirmação de e-mail</TouchButton>}
         <TouchButton type="button" variant="ghost" disabled={busy} onClick={() => changeMode('reset')}>Esqueci minha senha</TouchButton>
         <TouchButton type="button" variant="secondary" disabled={busy} onClick={() => changeMode('register')}>Criar minha conta</TouchButton>
       </>}
-      {mode !== 'login' && <TouchButton type="button" variant="secondary" disabled={busy} onClick={() => changeMode('login')}>Já tenho conta / Voltar ao login</TouchButton>}
+      {mode !== 'login' && <TouchButton type="button" variant="secondary" disabled={busy} onClick={() => { if (mode === 'google-complete') endSession(); changeMode('login') }}>Já tenho conta / Voltar ao login</TouchButton>}
       <Link className="touch-button touch-button--ghost" to="/" onClick={() => { pending.current?.abort(); clearSecrets(); endSession() }}>Continuar sem acesso</Link>
     </form>
   </section>

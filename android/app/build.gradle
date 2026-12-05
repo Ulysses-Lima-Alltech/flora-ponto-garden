@@ -20,6 +20,7 @@ android {
     productFlavors {
         mobile {
             dimension "device"
+            applicationIdSuffix ".mobile"
         }
         totem {
             dimension "device"
@@ -49,6 +50,9 @@ dependencies {
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
+    mobileImplementation "androidx.credentials:credentials:1.5.0"
+    mobileImplementation "androidx.credentials:credentials-play-services-auth:1.5.0"
+    mobileImplementation "com.google.android.libraries.identity.googleid:googleid:1.1.1"
     totemImplementation files('libs/GerSDK_v104.aar')
     totemImplementation "androidx.constraintlayout:constraintlayout:2.2.1"
 }
