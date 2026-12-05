@@ -98,3 +98,7 @@ O MVP gera apenas o APK de debug. Uma assinatura de producao, um keystore proteg
 ## Aparencia e orientacao
 
 O aplicativo usa retrato no manifesto, preservando o comportamento do totem ja adotado pelo projeto. O layout web respeita areas seguras e usa `adjustResize` para que o teclado nao cubra os controles. Icones e splash sao derivados de `public/images/logo-flora.png` sem distorcer a marca-fonte.
+
+## API de produção e tela do totem
+
+O modo `totem` usa `https://flora-ponto-garden.onrender.com`, definido em `.env.totem`. O Vite valida o endereço, o modo Gertec e os identificadores essenciais do Firebase antes de gerar o build. Os identificadores públicos da configuração Web ficam em `.env.local`; nunca coloque credenciais administrativas ou segredos JRS no frontend. O backend Render aceita a origem Android `https://localhost`. A variante totem mantém a tela ligada enquanto a Activity estiver visível, sem alterar a variante mobile nem o timeout de acesso do cliente. A hospedagem gratuita pode suspender o servidor; teste também o primeiro acesso depois de inatividade e não trate o health check como prova de todas as integrações.
