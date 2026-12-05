@@ -15,7 +15,7 @@ const topics = [
       : 'Use a câmera do celular ou o leitor do totem para abrir direto a página de um produto.',
     to: '/scanner',
   },
-  { icon: CircleUserRound, title: 'Meu acesso', description: 'Entre com seu celular para ver dicas, consultas e recomendações personalizadas.', to: '/acesso' },
+  { icon: CircleUserRound, title: 'Meu acesso', description: 'Entre com seu e-mail e senha para acessar sua conta.', to: '/acesso' },
   { icon: Heart, title: 'Favoritos', description: 'Produtos que você salvou para consultar depois, associados ao seu acesso.', to: '/favoritos' },
   { icon: History, title: 'Histórico', description: 'Últimos produtos que você consultou neste totem.', to: '/historico' },
   { icon: ClipboardList, title: 'Minha lista', description: 'Reúna os itens que você quer levar e mostre a lista para um vendedor da loja.', to: '/pedido' },

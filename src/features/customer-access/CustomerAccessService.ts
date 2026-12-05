@@ -1,42 +1,108 @@
-import { findCloudCustomerByPhone, saveCloudCustomer } from '../../data/customerCloudSync'
-import { cacheCustomerLocally, findRegisteredCustomerByPhone, registerCustomer } from '../../data/customerRegistry'
-import { mockPersonalizedTips, mockPurchases } from '../../data/customers'
+import { createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
+import { existingKioskAuth, getKioskAuth } from '../../lib/firebaseClient'
 import type { CustomerAccount, CustomerPurchase, NewCustomerInput, PersonalizedTip } from '../../types/customer'
 
-export interface CustomerAccessService {
-  findByPhone(phone: string): Promise<CustomerAccount | null>
-  createAccount(input: NewCustomerInput): Promise<CustomerAccount>
-  getPurchases(customerId: string): Promise<CustomerPurchase[]>
-  getPersonalizedTips(customerId: string): Promise<PersonalizedTip[]>
-  endSession(): Promise<void>
+const baseUrl = (import.meta.env.VITE_FLORA_API_URL || 'http://127.0.0.1:3001').replace(/\/+$/, '')
+const CONSENT_VERSION = '2026-12-05-v2'
+let busy = false
+let generation = 0
+
+export class CustomerAccessError extends Error {
+  readonly code: string
+  constructor(code: string, message: string) { super(message); this.code = code }
 }
-
-const wait = (duration: number) => new Promise<void>((resolve) => window.setTimeout(resolve, duration))
-
-export const mockCustomerAccessService: CustomerAccessService = {
-  async findByPhone(phone) {
-    await wait(600)
-    if (phone === '11977777777') throw new Error('Mock customer lookup failure')
-    const cloudCustomer = await findCloudCustomerByPhone(phone)
-    if (cloudCustomer) {
-      cacheCustomerLocally(cloudCustomer)
-      return cloudCustomer
-    }
-    return findRegisteredCustomerByPhone(phone)
+function check(signal: AbortSignal, epoch: number) {
+  if (signal.aborted || epoch !== generation) throw new DOMException('Cancelado', 'AbortError')
+}
+async function profileRequest(user: User, path: string, signal: AbortSignal, body?: object) {
+  const token = await user.getIdToken()
+  signal.throwIfAborted()
+  const response = await fetch(baseUrl + '/api/customers/me' + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]), cache: 'no-store',
+  })
+  const payload = await response.json().catch(() => null)
+  if (response.status === 404 && payload?.code === 'PROFILE_MISSING') throw new CustomerAccessError('profile-missing', 'Complete seu cadastro para continuar.')
+  if (!response.ok || payload?.success !== true) throw new CustomerAccessError('backend', 'Não foi possível acessar o cadastro agora. Tente novamente.')
+  return payload as { success: true; data?: CustomerAccount }
+}
+async function withAuth<T>(signal: AbortSignal, task: (epoch: number) => Promise<T>, retain = false): Promise<T> {
+  if (busy) throw new CustomerAccessError('busy', 'Aguarde a operação anterior terminar.')
+  busy = true
+  const epoch = generation
+  let keep = false
+  try {
+    check(signal, epoch)
+    const result = await task(epoch)
+    check(signal, epoch)
+    keep = retain
+    return result
+  } finally {
+    try { const auth = existingKioskAuth(); if (!keep && auth) await signOut(auth) }
+    finally { busy = false }
+  }
+}
+export async function endAuthSession() {
+  generation++
+  const auth = existingKioskAuth()
+  if (auth) await signOut(auth)
+}
+export const customerAccessService = {
+  login(email: string, password: string, signal: AbortSignal) {
+    return withAuth(signal, async epoch => {
+      const { user } = await signInWithEmailAndPassword(getKioskAuth(), email, password)
+      check(signal, epoch)
+      if (!user.emailVerified) throw new CustomerAccessError('email-unverified', 'Confirme seu e-mail antes de entrar. Você pode reenviar a confirmação abaixo.')
+      const result = await profileRequest(user, '', signal)
+      if (!result.data) throw new CustomerAccessError('backend', 'Cadastro indisponível.')
+      return result.data
+    }, true)
   },
-  async createAccount(input) {
-    await wait(400)
-    const customer = registerCustomer(input)
-    void saveCloudCustomer(customer)
-    return customer
+  register(input: NewCustomerInput, signal: AbortSignal, complete = false) {
+    return withAuth(signal, async epoch => {
+      const auth = getKioskAuth()
+      const { user } = complete
+        ? await signInWithEmailAndPassword(auth, input.email, input.password)
+        : await createUserWithEmailAndPassword(auth, input.email, input.password)
+      check(signal, epoch)
+      if (complete && !user.emailVerified) throw new CustomerAccessError('email-unverified', 'Confirme seu e-mail antes de completar o cadastro.')
+      await profileRequest(user, '', signal, { fullName: input.fullName, phone: input.phone, marketingConsent: input.marketingConsent, consentVersion: CONSENT_VERSION })
+      check(signal, epoch)
+      if (user.emailVerified) return { verified: true, sent: false }
+      let sent = false
+      try { await sendEmailVerification(user); sent = true } catch { /* resend available */ }
+      return { verified: false, sent }
+    })
   },
-  async getPurchases(customerId) {
-    return mockPurchases.filter((purchase) => purchase.customerId === customerId)
+  resend(email: string, password: string, signal: AbortSignal) {
+    return withAuth(signal, async epoch => {
+      const { user } = await signInWithEmailAndPassword(getKioskAuth(), email, password)
+      check(signal, epoch)
+      if (!user.emailVerified) await sendEmailVerification(user)
+    })
   },
-  async getPersonalizedTips(customerId) {
-    return mockPersonalizedTips.filter((tip) => tip.customerIds.includes(customerId))
+  async resetPassword(email: string) {
+    try { await sendPasswordResetEmail(getKioskAuth(), email) }
+    catch (err) { if ((err as { code?: string }).code !== 'auth/user-not-found') throw err }
   },
-  async endSession() {
-    return undefined
+  async setConsent(marketingConsent: boolean, signal: AbortSignal) {
+    const user = getKioskAuth().currentUser
+    if (!user) throw new CustomerAccessError('session', 'Entre novamente para continuar.')
+    const result = await profileRequest(user, '/consent', signal, { marketingConsent, consentVersion: CONSENT_VERSION })
+    if (!result.data) throw new CustomerAccessError('backend', 'Não foi possível atualizar sua preferência.')
+    return result.data
   },
+  async getPurchases(_customerId: string): Promise<CustomerPurchase[]> { return [] },
+  async getPersonalizedTips(_customerId: string): Promise<PersonalizedTip[]> { return [] },
+}
+export function accessErrorMessage(error: unknown) {
+  if (error instanceof CustomerAccessError) return error.message
+  const code = (error as { code?: string } | null)?.code
+  if (code === 'auth/email-already-in-use') return 'Não foi possível criar esta conta. Se já possui cadastro, entre ou recupere sua senha.'
+  if (['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'].includes(code ?? '')) return 'E-mail ou senha inválidos.'
+  if (code === 'auth/weak-password') return 'Escolha uma senha mais forte.'
+  if (code === 'auth/too-many-requests') return 'Muitas tentativas. Aguarde e tente novamente.'
+  return 'Não foi possível concluir a operação agora. Tente novamente.'
 }

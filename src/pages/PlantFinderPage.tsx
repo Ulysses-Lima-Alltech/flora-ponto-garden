@@ -6,7 +6,7 @@ import { PageHeader } from '../components/ui/PageHeader'
 import { TouchButton } from '../components/ui/TouchButton'
 import { getRecommendedProductsForProfile } from '../data/products'
 import { buildCustomerContext, deriveAnswersFromCustomer, findRecommendedPlants } from '../features/plant-finder/findRecommendedPlants'
-import { mockCustomerAccessService } from '../features/customer-access/CustomerAccessService'
+import { customerAccessService } from '../features/customer-access/CustomerAccessService'
 import { useKioskStore } from '../store/useKioskStore'
 import type { PlantFinderAnswers } from '../features/plant-finder/findRecommendedPlants'
 
@@ -46,7 +46,7 @@ export function PlantFinderPage() {
     if (!activeCustomer || purchasedIdsByCustomer[activeCustomer.id]) return
 
     let isCurrent = true
-    mockCustomerAccessService.getPurchases(activeCustomer.id).then((purchases) => {
+    customerAccessService.getPurchases(activeCustomer.id).then((purchases) => {
       if (!isCurrent) return
       const purchasedProductIds = purchases.flatMap((purchase) => purchase.items.map((item) => item.productId))
       setPurchasedIdsByCustomer((current) => ({ ...current, [activeCustomer.id]: purchasedProductIds }))

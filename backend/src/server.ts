@@ -9,7 +9,7 @@ import { jrsService } from "./services/jrs.service.js";
 
 import productsRoutes from "./routes/products.routes.js";
 import catalogRoutes from "./routes/catalog.routes.js";
-import { clubRouter } from "./routes/club.routes.js";
+import { customersRouter } from "./routes/customers.routes.js";
 
 const app = express();
 
@@ -77,7 +77,10 @@ app.use("/api/products", productsRoutes);
 
 app.use("/api/enrichment", enrichmentRouter);
 
-app.use("/api/club", clubRouter);
+app.use("/api/customers", customersRouter);
+app.post("/api/club/registrations", (_req, res) => {
+    res.status(410).json({ success: false, message: "Atualize o aplicativo Flora." });
+});
 
 app.use("/api", catalogRoutes);
 

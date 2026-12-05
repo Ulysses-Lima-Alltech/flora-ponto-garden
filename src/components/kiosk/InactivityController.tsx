@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useKioskStore } from '../../store/useKioskStore'
 import { TouchButton } from '../ui/TouchButton'
 
@@ -8,6 +8,8 @@ const COUNTDOWN_SECONDS = 15
 
 export function InactivityController() {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const isAccessPage = pathname === '/acesso' || pathname === '/clube'
   const activeCustomer = useKioskStore((state) => state.activeCustomer)
   const markInteraction = useKioskStore((state) => state.markInteraction)
   const endCustomerSession = useKioskStore((state) => state.endCustomerSession)
@@ -21,7 +23,7 @@ export function InactivityController() {
   }, [isWarningVisible])
 
   useEffect(() => {
-    if (!activeCustomer) {
+    if (!activeCustomer && !isAccessPage) {
       isWarningVisibleRef.current = false
       return undefined
     }
@@ -72,15 +74,22 @@ export function InactivityController() {
 
     const events = ['pointerdown', 'click', 'keydown', 'touchstart', 'scroll']
     events.forEach((eventName) => window.addEventListener(eventName, onActivity, { capture: true, passive: true }))
+    markInteraction()
     scheduleWarning()
+    const onVisibility = () => { if (document.hidden) endForInactivity() }
+    const onPageHide = () => endForInactivity()
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', onPageHide)
 
     return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', onPageHide)
       clearTimers()
       events.forEach((eventName) => window.removeEventListener(eventName, onActivity, true))
     }
-  }, [activeCustomer, endCustomerSession, markInteraction, navigate, sessionCycle])
+  }, [activeCustomer?.id, isAccessPage, endCustomerSession, markInteraction, navigate, sessionCycle])
 
-  if (!activeCustomer || !isWarningVisible) return null
+  if ((!activeCustomer && !isAccessPage) || !isWarningVisible) return null
 
   const continueSession = () => {
     isWarningVisibleRef.current = false

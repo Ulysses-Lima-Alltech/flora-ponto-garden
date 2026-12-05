@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
+import { endAuthSession } from '../features/customer-access/CustomerAccessService'
 import { getProductById } from '../data/products'
 import type { CustomerAccount, CustomerSessionStatus } from '../types/customer'
 
@@ -109,35 +110,37 @@ export const useKioskStore = create<KioskState>()(persist((set) => ({
     favoriteProductIds: state.favoritesByCustomerId[customer.id] ?? [],
     lastInteraction: Date.now(),
   })),
-  endCustomerSession: () => set({
+  endCustomerSession: () => {
+    void endAuthSession().catch(() => undefined)
+    set({
     activeCustomer: null,
     customerSessionStatus: 'anonymous',
     customerSessionStartedAt: null,
     temporaryPhone: '',
     favoriteProductIds: [],
+    favoritesByCustomerId: {},
     viewedProductIds: [],
     orderItems: [],
     comparisonPlantIds: [],
     lastInteraction: Date.now(),
     journeySession: crypto.randomUUID(),
-  }),
+    })
+  },
   markInteraction: () => set({ lastInteraction: Date.now() }),
 }), {
   name: 'flora-kiosk',
-  version: 2,
+  version: 3,
   storage: safeStorage,
   // Favorites and comparisons are intentionally memory-only on the shared kiosk.
   partialize: (state) => ({
     audioEnabled: state.audioEnabled,
-    viewedProductIds: state.viewedProductIds,
-    orderItems: state.orderItems,
   }),
   migrate: (persistedState) => {
     const previousState = persistedState as Partial<KioskState>
     return {
       audioEnabled: previousState.audioEnabled ?? false,
-      viewedProductIds: previousState.viewedProductIds ?? [],
-      orderItems: previousState.orderItems ?? [],
+      viewedProductIds: [],
+      orderItems: [],
     }
   },
 }))

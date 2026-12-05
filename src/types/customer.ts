@@ -16,6 +16,7 @@ export interface CustomerAccount {
   fullName: string
   phone: string
   email?: string
+  marketingConsent?: boolean
   createdAt: string
   preferences: CustomerPreference
   purchaseIds: string[]
@@ -26,6 +27,8 @@ export interface NewCustomerInput {
   fullName: string
   phone: string
   email: string
+  password: string
+  marketingConsent: boolean
 }
 
 export interface CustomerPurchaseItem {

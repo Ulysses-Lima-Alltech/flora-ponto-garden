@@ -1,133 +1,175 @@
-import { SearchX } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { CreateAccessForm } from '../components/access/CreateAccessForm'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { CustomerAccountPanel } from '../components/access/CustomerAccountPanel'
-import { PhoneAccessForm } from '../components/access/PhoneAccessForm'
 import { PageHeader } from '../components/ui/PageHeader'
 import { TouchButton } from '../components/ui/TouchButton'
-import { getProductById, products } from '../data/products'
+import { getProductById } from '../data/products'
 import type { Product } from '../types/catalog'
-import { mockCustomerAccessService } from '../features/customer-access/CustomerAccessService'
+import { accessErrorMessage, CustomerAccessError, customerAccessService, endAuthSession } from '../features/customer-access/CustomerAccessService'
 import { useKioskStore } from '../store/useKioskStore'
-import type { CustomerPurchase, PersonalizedTip } from '../types/customer'
-import { digitsOnly, formatBrazilianPhone, isValidBrazilianPhone } from '../utils/phone'
+import { digitsOnly, formatBrazilianPhone } from '../utils/phone'
+import './home-club.css'
 
-type LookupState = 'idle' | 'loading' | 'not-found' | 'unexpected-error'
+type Mode = 'login' | 'register' | 'complete' | 'reset'
 
-export function AccessPage() {
+export function AccessPage({ club = false }: { club?: boolean }) {
   const navigate = useNavigate()
-  const activeCustomer = useKioskStore((state) => state.activeCustomer)
-  const favoriteProductIds = useKioskStore((state) => state.favoriteProductIds)
-  const viewedProductIds = useKioskStore((state) => state.viewedProductIds)
-  const temporaryPhone = useKioskStore((state) => state.temporaryPhone)
-  const setTemporaryPhone = useKioskStore((state) => state.setTemporaryPhone)
-  const startCustomerSession = useKioskStore((state) => state.startCustomerSession)
-  const endCustomerSession = useKioskStore((state) => state.endCustomerSession)
-  const [lookupState, setLookupState] = useState<LookupState>('idle')
-  const [validationError, setValidationError] = useState<string | null>(null)
-  const [accountData, setAccountData] = useState<{ customerId: string; purchases: CustomerPurchase[]; tips: PersonalizedTip[] } | null>(null)
-  const [endedMessage, setEndedMessage] = useState(false)
-  const [isCreatingAccount, setCreatingAccount] = useState(false)
-  const [isCreateAccountLoading, setCreateAccountLoading] = useState(false)
+  const customer = useKioskStore(state => state.activeCustomer)
+  const favoriteIds = useKioskStore(state => state.favoriteProductIds)
+  const viewedIds = useKioskStore(state => state.viewedProductIds)
+  const startSession = useKioskStore(state => state.startCustomerSession)
+  const endSession = useKioskStore(state => state.endCustomerSession)
+  const [mode, setMode] = useState<Mode>(club ? 'register' : 'login')
+  const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [consent, setConsent] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [canResend, setCanResend] = useState(false)
+  const pending = useRef<AbortController | null>(null)
+  const live = useRef(true)
 
   useEffect(() => {
-    if (!activeCustomer) return undefined
+    live.current = true
+    return () => { live.current = false; pending.current?.abort() }
+  }, [])
 
-    let isCurrent = true
-    Promise.all([mockCustomerAccessService.getPurchases(activeCustomer.id), mockCustomerAccessService.getPersonalizedTips(activeCustomer.id)])
-      .then(([customerPurchases, customerTips]) => {
-        if (!isCurrent) return
-        setAccountData({ customerId: activeCustomer.id, purchases: customerPurchases, tips: customerTips })
-      })
-      .catch(() => {
-        if (!isCurrent) return
-        setAccountData({ customerId: activeCustomer.id, purchases: [], tips: [] })
-      })
-
-    return () => { isCurrent = false }
-  }, [activeCustomer])
-
-  const currentTips = activeCustomer && accountData?.customerId === activeCustomer.id ? accountData.tips : []
-  const currentPurchases = activeCustomer && accountData?.customerId === activeCustomer.id ? accountData.purchases : []
-  const isAccountLoading = Boolean(activeCustomer && accountData?.customerId !== activeCustomer.id)
-
-  const recommendedIds = new Set(currentTips.flatMap((tip) => tip.relatedProductIds))
-  const recommendedProducts = products.filter((product) => recommendedIds.has(product.id))
-  const favoriteProducts = favoriteProductIds.map(getProductById).filter((product): product is Product => Boolean(product))
-  const viewedProducts = viewedProductIds.map(getProductById).filter((product): product is Product => Boolean(product))
-
-  const resetLookup = () => {
-    setLookupState('idle')
-    setValidationError(null)
-    setEndedMessage(false)
+  const clearSecrets = () => { setPassword(''); setConfirm(''); setShowPassword(false) }
+  function changeMode(next: Mode) {
+    setMode(next); clearSecrets(); setError(''); setNotice(''); setCanResend(false)
+    setName(''); setPhone(''); setConsent(false)
+  }
+  function begin() {
+    if (pending.current) return null
+    const controller = new AbortController()
+    pending.current = controller
+    setBusy(true); setError(''); setNotice('')
+    return controller
+  }
+  function finish(controller: AbortController) {
+    if (pending.current === controller) pending.current = null
+    if (live.current) setBusy(false)
   }
 
-  const handlePhoneChange = (value: string) => {
-    setTemporaryPhone(digitsOnly(value))
-    resetLookup()
-  }
-
-  const handleAccess = async () => {
-    const phone = digitsOnly(temporaryPhone)
-    setEndedMessage(false)
-    if (phone.length === 0) {
-      setValidationError('Informe o número do seu celular com DDD.')
-      return
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const address = email.trim()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) { setError('Informe um e-mail válido.'); return }
+    if (mode !== 'reset' && !password) { setError('Informe sua senha.'); return }
+    if (mode === 'register' || mode === 'complete') {
+      if (name.trim().length < 2 || !/^[1-9]{2}9[0-9]{8}$/.test(phone)) { setError('Informe seu nome e um WhatsApp válido com DDD.'); return }
+      if (mode === 'register' && (password.length < 8 || password !== confirm)) { setError('Use pelo menos 8 caracteres e confirme a senha corretamente.'); return }
     }
-    if (!isValidBrazilianPhone(phone)) {
-      setValidationError('Digite um celular válido com 10 ou 11 dígitos.')
-      return
-    }
-
-    setValidationError(null)
-    setLookupState('loading')
+    const controller = begin()
+    if (!controller) return
     try {
-      const customer = await mockCustomerAccessService.findByPhone(phone)
-      if (!customer) {
-        setLookupState('not-found')
-        return
+      if (mode === 'reset') {
+        await customerAccessService.resetPassword(address)
+        if (!controller.signal.aborted) { changeMode('login'); setEmail(''); setNotice('Se o e-mail estiver cadastrado, você receberá as instruções para redefinir sua senha.'); }
+      } else if (mode === 'login') {
+        const result = await customerAccessService.login(address, password, controller.signal)
+        if (controller.signal.aborted) { await endAuthSession(); return }
+        startSession(result); clearSecrets(); setEmail(''); setCanResend(false)
+        if (club) setNotice('Conta acessada. Você pode gerenciar seu cadastro no clube abaixo.')
+      } else {
+        const result = await customerAccessService.register({ fullName: name.trim(), phone, email: address, password, marketingConsent: consent }, controller.signal, mode === 'complete')
+        if (!controller.signal.aborted) {
+          changeMode('login'); setEmail('')
+          setNotice(result.verified ? 'Cadastro concluído. Entre com seu e-mail e senha.' : result.sent ? 'Cadastro salvo! Confirme seu e-mail no celular e depois entre na Flora.' : 'Cadastro salvo. Entre com seu e-mail e senha para solicitar outra mensagem de confirmação.')
+        }
       }
-      startCustomerSession(customer)
-      setLookupState('idle')
-    } catch {
-      setLookupState('unexpected-error')
-    }
+    } catch (err) {
+      if (controller.signal.aborted) return
+      if (err instanceof CustomerAccessError && err.code === 'profile-missing') {
+        changeMode('complete'); setError(err.message)
+      } else {
+        setCanResend(err instanceof CustomerAccessError && err.code === 'email-unverified')
+        setError(accessErrorMessage(err))
+        clearSecrets()
+      }
+    } finally { finish(controller) }
   }
 
-  const handleCreateAccount = async (input: { fullName: string; phone: string; email: string }) => {
-    setCreateAccountLoading(true)
+  async function resend() {
+    if (!email.trim() || !password) { setError('Digite novamente o e-mail e a senha para reenviar.'); return }
+    const controller = begin()
+    if (!controller) return
     try {
-      const customer = await mockCustomerAccessService.createAccount(input)
-      startCustomerSession(customer)
-      setCreatingAccount(false)
-      setLookupState('idle')
-    } finally {
-      setCreateAccountLoading(false)
-    }
+      await customerAccessService.resend(email.trim(), password, controller.signal)
+      if (!controller.signal.aborted) { setNotice('Se necessário, uma nova confirmação foi solicitada. Confira seu e-mail.'); setCanResend(false) }
+    } catch (err) { if (!controller.signal.aborted) setError(accessErrorMessage(err)) }
+    finally { if (live.current) clearSecrets(); finish(controller) }
   }
 
-  const continueWithoutAccess = async () => {
-    await mockCustomerAccessService.endSession()
-    endCustomerSession()
-    resetLookup()
-    navigate('/')
+  async function leave() {
+    pending.current?.abort(); clearSecrets(); endSession()
+    navigate('/', { replace: true })
   }
 
-  const endAccess = async () => {
-    await mockCustomerAccessService.endSession()
-    endCustomerSession()
-    setEndedMessage(true)
-    setLookupState('idle')
+  async function updateConsent(value: boolean) {
+    const controller = begin()
+    if (!controller) return
+    try {
+      const result = await customerAccessService.setConsent(value, controller.signal)
+      if (!controller.signal.aborted && useKioskStore.getState().activeCustomer?.id === result.id) {
+        useKioskStore.setState({ activeCustomer: result })
+        setNotice(value ? 'Interesse no clube registrado.' : 'Autorização para ofertas cancelada.')
+      }
+    } catch (err) { if (!controller.signal.aborted) setError(accessErrorMessage(err)) }
+    finally { finish(controller) }
   }
 
-  const errorMessage = lookupState === 'unexpected-error' ? 'Não foi possível consultar sua conta agora. Tente novamente.' : validationError
-
-  if (activeCustomer) return <section className="content-page"><PageHeader title="Meu acesso" /><CustomerAccountPanel customer={activeCustomer} purchases={currentPurchases} tips={currentTips} recommendedProducts={recommendedProducts} favoriteProducts={favoriteProducts} viewedProducts={viewedProducts} isLoading={isAccountLoading} onEndAccess={endAccess} /></section>
-
-  if (isCreatingAccount) return <section className="content-page"><PageHeader title="Meu acesso" /><CreateAccessForm initialPhone={temporaryPhone} isLoading={isCreateAccountLoading} onSubmit={handleCreateAccount} onCancel={() => setCreatingAccount(false)} /></section>
-
-  if (lookupState === 'not-found') return <section className="content-page"><PageHeader title="Meu acesso" /><div className="access-panel access-panel--not-found"><SearchX aria-hidden="true" /><div><h2>Não encontramos uma conta</h2><p>Confira o número informado, crie um novo acesso ou continue sem acesso.</p></div><TouchButton className="access-create-button" onClick={() => setCreatingAccount(true)}>Criar acesso</TouchButton><div className="access-actions"><TouchButton variant="secondary" onClick={() => { setLookupState('idle'); setValidationError(null) }}>Corrigir número</TouchButton><TouchButton variant="secondary" onClick={continueWithoutAccess}>Continuar sem acesso</TouchButton></div></div></section>
-
-  return <section className="content-page"><PageHeader title="Meu acesso" /><PhoneAccessForm phone={formatBrazilianPhone(temporaryPhone)} error={errorMessage} isLoading={lookupState === 'loading'} onPhoneChange={handlePhoneChange} onSubmit={handleAccess} onContinueWithoutAccess={continueWithoutAccess} />{endedMessage && <p className="access-ended-message" role="status">Seu acesso foi encerrado.</p>}</section>
+  const title = club ? 'Clube de descontos' : 'Meu acesso'
+  if (customer) {
+    const favorites = favoriteIds.map(getProductById).filter((item): item is Product => Boolean(item))
+    const viewed = viewedIds.map(getProductById).filter((item): item is Product => Boolean(item))
+    return <section className="content-page">
+      <PageHeader title={title} />
+      <div className="club-panel">
+        <h2>Clube de descontos</h2>
+        <p>{customer.marketingConsent ? 'Você autorizou o contato. A participação comercial depende da confirmação do WhatsApp.' : 'Receba ofertas exclusivas, novidades e convites para workshops.'}</p>
+        <TouchButton disabled={busy} onClick={() => void updateConsent(!customer.marketingConsent)}>{customer.marketingConsent ? 'Cancelar autorização' : 'Quero receber ofertas'}</TouchButton>
+        {notice && <p role="status">{notice}</p>}
+        {error && <p className="club-error" role="alert">{error}</p>}
+      </div>
+      <CustomerAccountPanel customer={customer} purchases={[]} tips={[]} recommendedProducts={[]} favoriteProducts={favorites} viewedProducts={viewed} isLoading={false} onEndAccess={() => void leave()} />
+    </section>
+  }
+  const registering = mode === 'register' || mode === 'complete'
+  return <section className="content-page">
+    <PageHeader title={title} />
+    <form className="club-panel auth-panel" autoComplete="off" onSubmit={submit}>
+      <h2>{mode === 'reset' ? 'Recuperar senha' : mode === 'complete' ? 'Completar cadastro' : registering ? 'Crie sua conta' : 'Entre na sua conta'}</h2>
+      <p>{registering ? 'Um cadastro para o Meu Acesso e o Clube de descontos.' : mode === 'reset' ? 'Receba as instruções no seu e-mail pessoal.' : 'Use seu e-mail e sua senha para acessar a Flora.'}</p>
+      {registering && <>
+        <label className="club-field">Nome completo<input required maxLength={80} minLength={2} value={name} onChange={e => setName(e.target.value)} disabled={busy} /></label>
+        <label className="club-field">WhatsApp com DDD<input required type="tel" inputMode="tel" maxLength={15} value={formatBrazilianPhone(phone)} onChange={e => setPhone(digitsOnly(e.target.value))} disabled={busy} /></label>
+      </>}
+      <label className="club-field">E-mail<input required type="email" inputMode="email" autoCapitalize="none" spellCheck={false} value={email} onChange={e => setEmail(e.target.value)} disabled={busy} /></label>
+      {mode !== 'reset' && <>
+        <label className="club-field">Senha<input required type={showPassword ? 'text' : 'password'} autoComplete="off" autoCapitalize="none" spellCheck={false} value={password} onChange={e => setPassword(e.target.value)} disabled={busy} minLength={mode === 'register' ? 8 : undefined} /></label>
+        {mode === 'register' && <label className="club-field">Confirmar senha<input required type={showPassword ? 'text' : 'password'} autoComplete="off" value={confirm} onChange={e => setConfirm(e.target.value)} disabled={busy} /></label>}
+        <label className="club-consent"><input type="checkbox" checked={showPassword} onChange={e => setShowPassword(e.target.checked)} disabled={busy} /><span>Mostrar senha</span></label>
+      </>}
+      {registering && <>
+        <label className="club-consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} disabled={busy} /><span>Autorizo o Ponto Garden a enviar ofertas, novidades e convites para workshops pelo WhatsApp. Posso cancelar quando quiser.</span></label>
+        <p className="club-privacy">O cadastro é opcional. Para excluir seus dados, procure a equipe do Ponto Garden.</p>
+      </>}
+      {error && <p className="club-error" role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
+      <TouchButton type="submit" disabled={busy}>{busy ? 'Aguarde...' : mode === 'reset' ? 'Enviar instruções' : registering ? 'Criar minha conta' : 'Entrar'}</TouchButton>
+      {mode === 'login' && <>
+        {canResend && <TouchButton type="button" variant="secondary" disabled={busy} onClick={() => void resend()}>Reenviar confirmação de e-mail</TouchButton>}
+        <TouchButton type="button" variant="ghost" disabled={busy} onClick={() => changeMode('reset')}>Esqueci minha senha</TouchButton>
+        <TouchButton type="button" variant="secondary" disabled={busy} onClick={() => changeMode('register')}>Criar minha conta</TouchButton>
+      </>}
+      {mode !== 'login' && <TouchButton type="button" variant="secondary" disabled={busy} onClick={() => changeMode('login')}>Já tenho conta / Voltar ao login</TouchButton>}
+      <Link className="touch-button touch-button--ghost" to="/" onClick={() => { pending.current?.abort(); clearSecrets(); endSession() }}>Continuar sem acesso</Link>
+    </form>
+  </section>
 }

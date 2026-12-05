@@ -5,6 +5,9 @@ import { BrowserRouter } from 'react-router-dom'
 import './index.css'
 import { AppRoutes } from './routes/AppRoutes'
 
+// Remove the legacy device-local customer registry from shared kiosks.
+try { window.localStorage.removeItem('flora-customer-registry') } catch { /* storage unavailable */ }
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter><AppRoutes /></BrowserRouter>

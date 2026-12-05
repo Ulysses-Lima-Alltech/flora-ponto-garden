@@ -17,7 +17,7 @@ export function FavoritosPage() {
       <div className="state-panel">
         <Heart aria-hidden="true" />
         <h2>Acesse sua conta para ver seus favoritos</h2>
-        <p>Seus produtos salvos ficam associados ao seu acesso. Entre com seu celular em Meu Acesso para começar a salvar.</p>
+        <p>Seus produtos salvos ficam associados ao seu acesso. Entre com seu e-mail e senha em Meu Acesso para começar a salvar.</p>
         <Link className="touch-button touch-button--primary" to="/acesso">Ir para Meu Acesso</Link>
       </div>
     </section>
@@ -29,7 +29,7 @@ export function FavoritosPage() {
       <div className="state-panel">
         <Heart aria-hidden="true" />
         <h2>Nenhum favorito ainda</h2>
-        <p>Toque no coração de um produto para guardá-lo aqui e encontrá-lo rápido na próxima visita.</p>
+        <p>Toque no coração de um produto para guardá-lo aqui e encontrá-lo durante esta sessão.</p>
         <Link className="touch-button touch-button--primary" to="/categorias">Ver catálogo</Link>
       </div>
     </section>
