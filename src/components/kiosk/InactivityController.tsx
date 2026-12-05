@@ -5,6 +5,7 @@ import { TouchButton } from '../ui/TouchButton'
 
 const INACTIVITY_LIMIT_MS = 90_000
 const COUNTDOWN_SECONDS = 15
+const WARNING_BEFORE_MS = COUNTDOWN_SECONDS * 1_000
 
 export function InactivityController() {
   const navigate = useNavigate()
@@ -30,11 +31,13 @@ export function InactivityController() {
 
     let inactivityTimer: number | undefined
     let countdownTimer: number | undefined
+    let logoutTimer: number | undefined
     let countdownDeadline = 0
 
     const clearTimers = () => {
       if (inactivityTimer) window.clearTimeout(inactivityTimer)
       if (countdownTimer) window.clearInterval(countdownTimer)
+      if (logoutTimer) window.clearTimeout(logoutTimer)
     }
 
     const endForInactivity = () => {
@@ -46,10 +49,11 @@ export function InactivityController() {
     }
 
     const showWarning = () => {
+      const remaining = Math.ceil((countdownDeadline - Date.now()) / 1_000)
+      if (remaining <= 0) { endForInactivity(); return }
       isWarningVisibleRef.current = true
-      setSecondsRemaining(COUNTDOWN_SECONDS)
+      setSecondsRemaining(remaining)
       setIsWarningVisible(true)
-      countdownDeadline = Date.now() + COUNTDOWN_SECONDS * 1_000
       countdownTimer = window.setInterval(() => {
         const remaining = Math.ceil((countdownDeadline - Date.now()) / 1_000)
         if (remaining <= 0) {
@@ -61,20 +65,28 @@ export function InactivityController() {
     }
 
     const scheduleWarning = () => {
-      if (inactivityTimer) window.clearTimeout(inactivityTimer)
-      const elapsed = Date.now() - useKioskStore.getState().lastInteraction
-      inactivityTimer = window.setTimeout(showWarning, Math.max(0, INACTIVITY_LIMIT_MS - elapsed))
+      clearTimers()
+      countdownDeadline = useKioskStore.getState().lastInteraction + INACTIVITY_LIMIT_MS
+      const remaining = countdownDeadline - Date.now()
+      if (remaining <= 0) { endForInactivity(); return }
+      logoutTimer = window.setTimeout(endForInactivity, remaining)
+      if (remaining <= WARNING_BEFORE_MS) showWarning()
+      else inactivityTimer = window.setTimeout(showWarning, remaining - WARNING_BEFORE_MS)
     }
 
-    const onActivity = () => {
+    const onActivity = (event: Event) => {
+      if (!event.isTrusted) return
+      if (Date.now() >= countdownDeadline) { endForInactivity(); return }
       if (isWarningVisibleRef.current) return
       markInteraction()
       scheduleWarning()
     }
 
-    const events = ['pointerdown', 'click', 'keydown', 'touchstart', 'scroll']
+    const events = ['pointerdown', 'click', 'keydown', 'touchstart', 'wheel', 'input']
     events.forEach((eventName) => window.addEventListener(eventName, onActivity, { capture: true, passive: true }))
-    markInteraction()
+    // A new unauthenticated form starts its own idle period. Authenticated
+    // navigation must not extend the deadline without actual interaction.
+    if (!activeCustomer) markInteraction()
     scheduleWarning()
     const onVisibility = () => { if (document.hidden) endForInactivity() }
     const onPageHide = () => endForInactivity()
@@ -92,6 +104,10 @@ export function InactivityController() {
   if ((!activeCustomer && !isAccessPage) || !isWarningVisible) return null
 
   const continueSession = () => {
+    if (Date.now() - useKioskStore.getState().lastInteraction >= INACTIVITY_LIMIT_MS) {
+      endSession()
+      return
+    }
     isWarningVisibleRef.current = false
     setIsWarningVisible(false)
     markInteraction()
