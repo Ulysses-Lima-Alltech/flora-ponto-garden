@@ -1,4 +1,4 @@
-import { Check, Search, X } from 'lucide-react'
+import { ArrowLeftRight, Check, Droplet, Droplets, Leaf, MapPin, MessageCircle, Scissors, Search, Sun, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { CatalogProductImage } from '../components/products/CatalogProductImage'
@@ -7,15 +7,16 @@ import { TouchButton } from '../components/ui/TouchButton'
 import { getPlantComparisonFacts, getProductById, products } from '../data/products'
 import { useKioskStore } from '../store/useKioskStore'
 import type { ProductCategory } from '../types/catalog'
+import './comparison.css'
 
 const comparisonFields = [
-  ['Luminosidade', 'light'],
-  ['Rega', 'watering'],
-  ['Ambiente', 'environment'],
-  ['Drenagem', 'drainage'],
-  ['Manutenção', 'maintenance'],
-  ['Finalidade', 'purpose'],
-  ['Observações', 'observations'],
+  ['Luminosidade', 'light', Sun],
+  ['Rega', 'watering', Droplets],
+  ['Ambiente', 'environment', MapPin],
+  ['Drenagem', 'drainage', Droplet],
+  ['Manutenção', 'maintenance', Scissors],
+  ['Finalidade', 'purpose', Leaf],
+  ['Observações', 'observations', MessageCircle],
 ] as const
 
 const comparisonCategories: Array<{ value: 'all' | ProductCategory; label: string }> = [
@@ -66,9 +67,54 @@ export function ComparisonPage() {
     })}</div>{selectableProducts.length === 0 && <div className="catalog-empty"><h2>Nenhuma planta encontrada</h2><p>Tente outro nome ou filtro.</p></div>}</section></section>
   }
 
-  return <section className="content-page comparison-page"><PageHeader title="Comparar plantas" subtitle="Compare os cuidados das duas plantas selecionadas." />{hasProductsUnderReview && <p className="knowledge-review">Informações específicas ainda estão em revisão.</p>}<div className="comparison-result-actions"><TouchButton variant="secondary" onClick={() => setComparing(false)}>Alterar seleção</TouchButton></div><section className="comparison-facts-table" aria-label="Cuidados comparados"><div className="comparison-table-header"><span aria-hidden="true" />{selectedProducts.map((product) => <Link key={product.id} to={`/produto/${product.id}`}><CatalogProductImage src={product.image} alt="" /><div><span>{product.categoryLabel}</span><strong>{product.name}</strong></div></Link>)}</div>{comparisonFields.map(([label, field]) => {
-    const values = facts.map((fact) => fact?.[field])
-    if (values.every((value) => !value)) return null
-    return <div className="comparison-fact-row" key={field}><h2>{label}</h2>{values.map((value, index) => <p key={selectedProducts[index].id}>{Array.isArray(value) ? value.join(' ') : value ?? 'Ainda sem perfil botânico cadastrado.'}</p>)}</div>
-  })}</section></section>
+  return (
+    <section className="content-page comparison-page comparison-page--results">
+      <PageHeader title="Comparar plantas" subtitle="Compare os cuidados das duas plantas selecionadas." />
+      {hasProductsUnderReview && <p className="knowledge-review">Informações específicas ainda estão em revisão.</p>}
+      <div className="comparison-result-actions">
+        <TouchButton variant="secondary" onClick={() => setComparing(false)}>
+          <ArrowLeftRight aria-hidden="true" /> Alterar seleção
+        </TouchButton>
+      </div>
+      <div className="comparison-panel">
+        <table className="comparison-detail-table">
+          <caption className="sr-only">Cuidados das duas plantas selecionadas, lado a lado</caption>
+          <colgroup><col className="comparison-criteria-col" /><col /><col /></colgroup>
+          <thead>
+            <tr>
+              <th scope="col" className="comparison-criteria-heading"><span>Cuidados</span></th>
+              {selectedProducts.map(product => (
+                <th scope="col" key={product.id}>
+                  <Link className="comparison-product-tile" to={`/produto/${product.id}`}>
+                    <CatalogProductImage src={product.image} alt="" />
+                    <div className="comparison-product-copy">
+                      <span className="comparison-category-tag"><Leaf aria-hidden="true" />{product.categoryLabel}</span>
+                      <strong>{product.name}</strong>
+                    </div>
+                  </Link>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {comparisonFields.map(([label, field, Icon]) => {
+              const values = facts.map(fact => fact?.[field])
+              const displayValues = values.map(value => Array.isArray(value) ? value.filter(Boolean).join(', ') : value)
+              if (displayValues.every(value => !value)) return null
+              return (
+                <tr key={field}>
+                  <th scope="row"><span className="comparison-criterion"><Icon aria-hidden="true" /><span>{label}</span></span></th>
+                  {displayValues.map((value, index) => (
+                    <td key={selectedProducts[index].id}>
+                      {value || (facts[index] ? <span className="comparison-no-value" aria-label="Sem informação para este critério">—</span> : 'Ainda sem perfil botânico cadastrado.')}
+                    </td>
+                  ))}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
 }
