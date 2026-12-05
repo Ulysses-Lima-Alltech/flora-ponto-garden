@@ -1,4 +1,6 @@
-import { GitCompareArrows, HeartHandshake, PackageSearch, ScanLine, Sprout } from 'lucide-react'
+import { ChevronRight, MessageCircle, GitCompareArrows, HeartHandshake, PackageSearch, ScanLine, Sprout } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import './home-club.css'
 import { FloraAssistant } from '../components/flora/FloraAssistant'
 import { HomeActionCard } from '../components/products/HomeActionCard'
 
@@ -11,17 +13,23 @@ const actions = [
 
 export function HomePage() {
   return (
-    <div className="home-page">
+    <div className="home-page home-page--club">
+      <HomeActionCard title="Escanear produto" description="Aponte o código de barras ou QR Code para consultar preços e informações." to="/scanner" icon={ScanLine} tone="soft" variant="scanner" />
       <p className="flora-greeting">Olá! Eu sou a <span>Flora</span></p>
-      <div className="home-layout">
-        <FloraAssistant showGreeting={false} />
-        <div className="home-options">
-          <section className="home-actions" aria-label="Como a Flora pode ajudar">
-            {actions.map((action) => <HomeActionCard key={action.to} {...action} />)}
-          </section>
-          <HomeActionCard title="Escanear produto" description="Aponte o código de barras ou QR Code para buscar informações." to="/scanner" icon={ScanLine} tone="soft" variant="scanner" />
+      <section className="home-layout home-layout--centered" aria-label="Como a Flora pode ajudar">
+        <div className="home-action-column">
+          {actions.slice(0, 2).map(action => <HomeActionCard key={action.to} {...action} />)}
         </div>
-      </div>
+        <FloraAssistant showGreeting={false} />
+        <div className="home-action-column">
+          {actions.slice(2).map(action => <HomeActionCard key={action.to} {...action} />)}
+        </div>
+      </section>
+      <Link to="/clube" className="home-club-banner">
+        <MessageCircle aria-hidden="true" />
+        <span><strong>Cadastre seu WhatsApp e receba ofertas exclusivas!</strong><small>Descontos, novidades e workshops.</small></span>
+        <ChevronRight aria-hidden="true" />
+      </Link>
     </div>
   )
 }

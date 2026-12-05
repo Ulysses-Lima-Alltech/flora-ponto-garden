@@ -9,6 +9,7 @@ import { jrsService } from "./services/jrs.service.js";
 
 import productsRoutes from "./routes/products.routes.js";
 import catalogRoutes from "./routes/catalog.routes.js";
+import { clubRouter } from "./routes/club.routes.js";
 
 const app = express();
 
@@ -40,7 +41,7 @@ app.use(cors({
         return callback(null, false);
     },
 
-    methods: ["GET", "OPTIONS"],
+    methods: ["GET", "POST", "OPTIONS"],
 
     allowedHeaders: [
         "Content-Type",
@@ -75,6 +76,8 @@ app.get("/health", (_req, res) => {
 app.use("/api/products", productsRoutes);
 
 app.use("/api/enrichment", enrichmentRouter);
+
+app.use("/api/club", clubRouter);
 
 app.use("/api", catalogRoutes);
 
