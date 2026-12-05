@@ -83,16 +83,3 @@
   .kiosk-shell .home-page--club .home-action-column { height: auto; max-height: none; }
   .kiosk-shell .home-page--club .home-action-column .home-action-card--grid { min-height: 85px; }
 }
-
-/* Personal phone: taller avatar without altering the Gertec layout. */
-.kiosk-shell.kiosk-shell--mobile .home-page--club .home-layout--centered {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.17fr) minmax(0, 1fr);
-}
-.kiosk-shell.kiosk-shell--mobile .home-page--club .flora-portrait-frame {
-  width: 100%; height: min(100%, 86cqw); aspect-ratio: auto; max-width: none;
-}
-.kiosk-shell.kiosk-shell--mobile .home-page--club .flora-portrait-frame img {
-  width: 100%; height: 100%; object-fit: cover; object-position: center;
-}
-.kiosk-shell.kiosk-shell--mobile .home-page--club .home-action-column { max-height: 86cqw; }
-.kiosk-shell--mobile .google-login-button { background: white; border: 1px solid #d4d9d1; color: #27352b; }

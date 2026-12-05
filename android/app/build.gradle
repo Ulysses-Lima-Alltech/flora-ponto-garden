@@ -21,6 +21,8 @@ android {
         mobile {
             dimension "device"
             applicationIdSuffix ".mobile"
+            versionCode 2
+            versionName "1.0.1"
         }
         totem {
             dimension "device"
@@ -68,6 +70,24 @@ tasks.register('checkGertecSdkAar') {
 }
 
 android.applicationVariants.all { variant ->
+    def flavor = variant.flavorName
+    def validateWebAssets = tasks.register("verify${variant.name.capitalize()}FloraAssets") {
+        doLast {
+            def stampFile = file('src/main/assets/public/flora-build.json')
+            if (!stampFile.isFile() || !file('src/main/assets/public/index.html').isFile()) {
+                throw new GradleException("Arquivos web Android ausentes. Execute npm run build:${flavor} e npx cap sync android.")
+            }
+            def stamp = new groovy.json.JsonSlurper().parse(stampFile)
+            def git = new ProcessBuilder('git', 'rev-parse', 'HEAD').directory(rootProject.projectDir.parentFile).redirectErrorStream(true).start()
+            def head = git.inputStream.getText('UTF-8').trim()
+            if (git.waitFor() != 0 || stamp.commit != head || stamp.variant != flavor ||
+                stamp.scanner != (flavor == 'mobile' ? 'camera' : 'gertec')) {
+                throw new GradleException("Arquivos web de outra variante ou revisao. Execute npm run build:${flavor} e npx cap sync android.")
+            }
+            logger.lifecycle("[FLORA] APK ${flavor}: assets verificados, commit ${stamp.commit}")
+        }
+    }
+    variant.preBuildProvider.configure { dependsOn validateWebAssets }
     if (variant.flavorName == 'totem') {
         variant.preBuildProvider.configure {
             dependsOn tasks.named('checkGertecSdkAar')

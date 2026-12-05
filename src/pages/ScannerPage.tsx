@@ -8,7 +8,7 @@ import { getScannerService, scannerMode } from '../features/scanner/ScannerServi
 import { resolveProductFromScan } from '../utils/barcode'
 
 const scannerModeLabels = {
-  camera: 'Camera',
+  camera: 'Câmera',
   gertec: 'Leitor Gertec',
   keyboard: 'Leitor teclado',
 } as const
@@ -90,7 +90,7 @@ export function ScannerPage() {
 
   return (
     <section className="content-page scanner-page">
-      <PageHeader title="Escanear produto" subtitle="Aponte o leitor para o código de barras ou digite o código do produto." />
+      <PageHeader title="Escanear produto" subtitle={scannerMode === 'camera' ? 'Aponte a câmera para o código de barras ou QR Code, ou digite o código do produto.' : 'Aponte o leitor para o código de barras ou digite o código do produto.'} />
 
       <div className="scanner-hint">
         <ScanBarcode aria-hidden="true" />
@@ -109,10 +109,10 @@ export function ScannerPage() {
         </TouchButton>
       )}
 
-      {scannerMode === 'gertec' && !scannerAvailability.available && (
+      {scannerMode !== 'keyboard' && !scannerAvailability.available && (
         <div className="scanner-feedback" role="status">
           <AlertCircle aria-hidden="true" />
-          <span>{scannerAvailability.reason || 'Leitor Gertec indisponível neste build. Use a entrada manual ou o fallback por teclado.'}</span>
+          <span>{scannerAvailability.reason || (scannerMode === 'camera' ? 'A câmera está sendo preparada ou está indisponível. Use a entrada manual se necessário.' : 'Leitor Gertec indisponível neste build. Use a entrada manual ou o fallback por teclado.')}</span>
         </div>
       )}
 

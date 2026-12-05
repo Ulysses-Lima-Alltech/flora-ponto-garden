@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -23,5 +24,21 @@ export default defineConfig(({ command, mode }) => {
       throw new Error('Build Android: projeto Firebase incorreto.')
     }
   }
-  return { plugins: [react(), tailwindcss()] }
+  const androidBuild = command === 'build' && (mode === 'mobile' || mode === 'totem')
+  const stamp = androidBuild ? {
+    variant: mode,
+    scanner: mode === 'mobile' ? 'camera' : 'gertec',
+    commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+  } : null
+  return {
+    plugins: [
+      react(), tailwindcss(),
+      {
+        name: 'flora-android-build-stamp',
+        generateBundle() {
+          if (stamp) this.emitFile({ type: 'asset', fileName: 'flora-build.json', source: JSON.stringify(stamp, null, 2) })
+        },
+      },
+    ],
+  }
 })
