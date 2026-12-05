@@ -50,3 +50,386 @@
 .club-panel .touch-button:disabled { opacity: .55; cursor: not-allowed; }
 .club-panel--success { text-align: center; justify-items: center; }
 .club-panel--success > svg { width: 64px; height: 64px; color: var(--color-primary); }
+
+/* FLORA - HOME SEM ROLAGEM */
+
+.kiosk-main.kiosk-main--home {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: hidden;
+}
+
+.kiosk-main--home .kiosk-content--home {
+    height: 100%;
+    min-height: 0;
+    padding: 10px 20px 12px;
+    overflow: hidden;
+}
+
+.home-page.home-page--club {
+    height: 100%;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    align-content: stretch;
+    gap: clamp(6px, 1vh, 12px);
+}
+
+/* Scanner principal */
+
+.home-page--club > .home-action-card--scanner {
+    min-height: clamp(74px, 11vh, 105px);
+    padding: 10px 16px;
+    grid-template-columns: 48px minmax(0, 1fr) 42px;
+    border: 3px solid var(--color-primary-dark);
+    background: var(--color-primary);
+    border-radius: 16px;
+    gap: 12px;
+}
+
+.home-page--club > .home-action-card--scanner .action-content strong {
+    color: white;
+    font-size: clamp(18px, 2.5vw, 25px);
+    line-height: 1.15;
+}
+
+.home-page--club > .home-action-card--scanner .action-content small {
+    color: #e5f1e3;
+    font-size: clamp(11px, 1.5vw, 14px);
+    line-height: 1.2;
+}
+
+.home-page--club > .home-action-card--scanner .action-icon {
+    width: 44px;
+    height: 44px;
+    background: white;
+    color: var(--color-primary);
+    border-radius: 12px;
+}
+
+.home-page--club > .home-action-card--scanner .action-icon svg {
+    width: 28px;
+    height: 28px;
+}
+
+.home-page--club > .home-action-card--scanner .action-arrow {
+    width: 40px;
+    height: 40px;
+}
+
+/* Saudacao da Flora */
+
+.home-page--club .flora-greeting {
+    font-size: clamp(16px, 2.3vw, 23px);
+    line-height: 1.1;
+    margin: 0;
+    text-align: center;
+}
+
+.home-page--club .flora-greeting span {
+    font-size: 1.4em;
+}
+
+/* Dois cards de cada lado */
+
+.home-page--club .home-layout--centered {
+    min-height: 0;
+    width: 100%;
+    max-height: 380px;
+    align-self: center;
+    height: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, .85fr) minmax(0, 1fr);
+    align-items: stretch;
+    gap: 10px;
+}
+
+.home-page--club .home-action-column {
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.home-page--club .home-action-column .home-action-card--grid {
+    min-height: 0;
+    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    gap: 4px;
+    border-radius: 14px;
+}
+
+.home-page--club .home-action-column .action-content strong {
+    font-size: clamp(12px, 1.8vw, 16px);
+    line-height: 1.15;
+}
+
+.home-page--club .home-action-column .action-content small {
+    font-size: clamp(10px, 1.4vw, 12px);
+    line-height: 1.2;
+}
+
+.home-page--club .home-action-column .action-icon {
+    width: 22px;
+    height: 22px;
+}
+
+.home-page--club .home-action-column .action-icon svg {
+    width: 20px;
+    height: 20px;
+}
+
+.home-page--club .home-action-column .action-arrow {
+    width: 22px;
+    height: 22px;
+}
+
+/* Flora centralizada e menor */
+
+.home-page--club .flora-assistant {
+    min-height: 0;
+    height: 100%;
+    padding: 0;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.home-page--club .flora-portrait-frame {
+    width: min(100%, 190px, 23vh);
+    height: auto;
+    min-height: 0;
+    max-height: 100%;
+    aspect-ratio: 510 / 767;
+    border-radius: 14px;
+}
+
+/* Banner do WhatsApp */
+
+.home-page--club .home-club-banner {
+    min-height: 58px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    gap: 10px;
+}
+
+.home-club-banner > svg:first-child {
+    width: 30px;
+    height: 30px;
+}
+
+.home-club-banner > svg:last-child {
+    width: 20px;
+    height: 20px;
+}
+
+.home-club-banner strong {
+    font-size: clamp(13px, 2vw, 18px);
+    line-height: 1.15;
+}
+
+.home-club-banner small {
+    font-size: clamp(10px, 1.4vw, 13px);
+    line-height: 1.15;
+}
+
+/* Telas com menor altura */
+
+@media (max-height: 750px) {
+    .kiosk-main--home .kiosk-content--home {
+        padding: 6px 14px 8px;
+    }
+
+    .home-page.home-page--club {
+        gap: 6px;
+    }
+
+    .home-page--club > .home-action-card--scanner {
+        min-height: 66px;
+        padding: 8px 12px;
+    }
+
+    .home-page--club .flora-portrait-frame {
+        width: min(100%, 165px, 21vh);
+    }
+
+    .home-page--club .home-action-column .home-action-card--grid {
+        padding: 7px 9px;
+    }
+
+    .home-page--club .home-action-column .action-arrow {
+        display: none;
+    }
+
+    .home-page--club .home-club-banner {
+        min-height: 52px;
+        padding: 8px 12px;
+    }
+}
+
+@media (max-height: 620px), (max-width: 560px) {
+    .home-page--club .home-action-column .action-content small {
+        display: none;
+    }
+
+    .home-page--club .home-action-column .home-action-card--grid {
+        grid-template-rows: auto 1fr;
+    }
+
+    .home-page--club .home-action-column .action-arrow {
+        display: none;
+    }
+}
+
+@media (max-width: 560px) {
+    .kiosk-main--home .kiosk-content--home {
+        padding: 8px 10px;
+    }
+
+    .home-page--club .home-layout--centered {
+        grid-template-columns: minmax(0, 1fr) minmax(0, .9fr) minmax(0, 1fr);
+        gap: 6px;
+    }
+
+    .home-page--club .home-action-column .home-action-card--grid {
+        padding: 7px;
+    }
+
+    .home-page--club .home-club-banner small {
+        display: none;
+    }
+}
+
+/* FLORA - AJUSTE DE PROPORCOES */
+
+.home-page.home-page--club {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    gap: 10px;
+}
+
+/* Area central */
+
+.home-page--club .home-layout--centered {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    align-self: center;
+    height: 100%;
+    max-height: none;
+    gap: 12px;
+}
+
+/* Cards laterais */
+
+.home-page--club .home-action-column {
+    height: auto;
+    align-self: center;
+    grid-template-rows: repeat(2, auto);
+    gap: 10px;
+}
+
+.home-page--club .home-action-column .home-action-card--grid {
+    height: clamp(105px, 17vh, 145px);
+    min-height: 0;
+    padding: 12px;
+    grid-template-rows: auto 1fr auto;
+    gap: 5px;
+}
+
+.home-page--club .home-action-column .action-content strong {
+    font-size: clamp(14px, 2vw, 18px);
+    line-height: 1.15;
+}
+
+.home-page--club .home-action-column .action-content small {
+    font-size: clamp(11px, 1.5vw, 14px);
+    line-height: 1.25;
+}
+
+.home-page--club .home-action-column .action-icon {
+    width: 24px;
+    height: 24px;
+}
+
+.home-page--club .home-action-column .action-icon svg {
+    width: 23px;
+    height: 23px;
+}
+
+/* Flora central */
+
+.home-page--club .flora-assistant {
+    height: 100%;
+    min-height: 0;
+    align-self: stretch;
+}
+
+.home-page--club .flora-portrait-frame {
+    width: min(100%, 225px, 27vh);
+    height: auto;
+    max-height: 100%;
+    min-height: 0;
+}
+
+/* Saudacao */
+
+.home-page--club .flora-greeting {
+    font-size: clamp(18px, 2.5vw, 26px);
+}
+
+/* Banner de cadastro */
+
+.home-page--club .home-club-banner {
+    min-height: clamp(65px, 10vh, 88px);
+    padding: 12px 16px;
+    gap: 12px;
+}
+
+.home-page--club .home-club-banner strong {
+    font-size: clamp(15px, 2.4vw, 22px);
+    line-height: 1.15;
+}
+
+.home-page--club .home-club-banner small {
+    font-size: clamp(11px, 1.5vw, 14px);
+}
+
+.home-page--club .home-club-banner > svg:first-child {
+    width: 36px;
+    height: 36px;
+}
+
+/* Adaptacao para telas menores */
+
+@media (max-height: 750px) {
+    .home-page.home-page--club {
+        gap: 6px;
+    }
+
+    .home-page--club .home-action-column .home-action-card--grid {
+        height: clamp(90px, 16vh, 120px);
+        padding: 8px;
+    }
+
+    .home-page--club .flora-portrait-frame {
+        width: min(100%, 210px, 25vh);
+    }
+
+    .home-page--club .home-club-banner {
+        min-height: 60px;
+        padding: 10px 12px;
+    }
+}
+
+@media (max-width: 560px) {
+    .home-page--club .home-layout--centered {
+        gap: 6px;
+    }
+
+    .home-page--club .home-action-column .home-action-card--grid {
+        padding: 8px;
+    }
+}
