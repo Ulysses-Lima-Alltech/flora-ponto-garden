@@ -21,6 +21,12 @@
   padding: 5px max(8px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
   gap: 5px;
 }
+/* Totem in kiosk mode has no system navigation bar: a stale bottom inset
+   must not add empty space below the buttons. */
+.kiosk-viewport--totem .kiosk-shell .bottom-navigation {
+  height: clamp(64px, 8.2cqh, 105px);
+  padding-bottom: 5px;
+}
 .kiosk-shell .nav-item { min-height: 0; height: 100%; font-size: clamp(11px, 1.8cqw, 15px); gap: 4px; }
 .kiosk-shell .nav-icon, .kiosk-shell .nav-icon > svg { width: clamp(20px, 4cqw, 32px); height: clamp(20px, 4cqw, 32px); }
 
