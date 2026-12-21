@@ -33,6 +33,8 @@ interface JrsProduct {
   codPro: string | null
   description: string
   technicalDescription?: string | null
+  unit?: string | null
+  salePrice?: number | null
   currentStock: number | null
   active: boolean | null
   available: boolean
@@ -285,6 +287,8 @@ async function lookup(
       complementaryDescription || '',
     ].join(' '),
 
+    salePrice: typeof p.salePrice === 'number' && p.salePrice > 0 ? p.salePrice : null,
+    unit: p.unit?.trim() || undefined,
     currentStock: p.currentStock,
     active: p.active ?? undefined,
     available: p.availabilityConfirmed !== false && p.available,
