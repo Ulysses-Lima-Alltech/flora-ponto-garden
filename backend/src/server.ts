@@ -10,6 +10,7 @@ import { jrsService } from "./services/jrs.service.js";
 import productsRoutes from "./routes/products.routes.js";
 import catalogRoutes from "./routes/catalog.routes.js";
 import { customersRouter } from "./routes/customers.routes.js";
+import { createRateLimiter } from "./middleware/rate-limit.js";
 
 const app = express();
 
@@ -21,6 +22,31 @@ const host = process.env.HOST || "127.0.0.1";
 // ==========================================
 
 app.disable("x-powered-by");
+
+// Behind Render (Cloudflare + load balancer) the socket address is a proxy, so
+// without "trust proxy" every client shares one IP and one rate-limit bucket.
+// TRUST_PROXY = number of proxy hops in front of the app (or "false").
+function trustProxySetting(): number | false {
+    const raw = process.env.TRUST_PROXY?.trim().toLowerCase();
+    if (raw === "false" || raw === "0") return false;
+    const hops = Number(raw);
+    if (raw && Number.isInteger(hops) && hops > 0) return hops;
+    return process.env.RENDER ? 3 : false;
+}
+
+const trustProxy = trustProxySetting();
+app.set("trust proxy", trustProxy);
+let proxyHopsLogged = false;
+app.use((req, _res, next) => {
+    if (!proxyHopsLogged) {
+        proxyHopsLogged = true;
+        const forwarded = req.get("X-Forwarded-For");
+        const entries = forwarded ? forwarded.split(",").filter(item => item.trim()).length : 0;
+        // Only the count is logged, never addresses. TRUST_PROXY should equal it.
+        console.info(`[FLORA] Proxy: X-Forwarded-For com ${entries} endereco(s); trust proxy = ${trustProxy}.`);
+    }
+    next();
+});
 
 app.use(helmet());
 
@@ -73,16 +99,17 @@ app.get("/health", (_req, res) => {
 // ROTAS OFICIAIS DO FLORA
 // ==========================================
 
-app.use("/api/products", productsRoutes);
+// Limits per client IP and per minute. A store's totens can share one public IP.
+app.use("/api/products", createRateLimiter({ windowMs: 60_000, max: 300 }), productsRoutes);
 
-app.use("/api/enrichment", enrichmentRouter);
+app.use("/api/enrichment", createRateLimiter({ windowMs: 60_000, max: 60 }), enrichmentRouter);
 
-app.use("/api/customers", customersRouter);
+app.use("/api/customers", createRateLimiter({ windowMs: 60_000, max: 120 }), customersRouter);
 app.post("/api/club/registrations", (_req, res) => {
     res.status(410).json({ success: false, message: "Atualize o aplicativo Flora." });
 });
 
-app.use("/api", catalogRoutes);
+app.use("/api", createRateLimiter({ windowMs: 60_000, max: 30 }), catalogRoutes);
 
 // ==========================================
 // DIAGNOSTICO JRS - AMBIENTE LOCAL

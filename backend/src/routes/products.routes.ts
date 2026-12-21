@@ -1,6 +1,7 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { jrsService } from "../services/jrs.service.js";
+import { requireAdminKey } from "../middleware/admin-key.js";
 
 import { lookupCommercialProduct, warmCommercialCache } from "../services/commercial-cache.service.js";
 
@@ -282,9 +283,10 @@ router.get(
 
 // ==========================================
 // LISTAGEM GERAL DE PRODUTOS
+// Diagnostico: exige FLORA_ADMIN_KEY (ver middleware/admin-key.ts).
 // ==========================================
 
-router.get("/", async (_req: Request, res: Response) => {
+router.get("/", requireAdminKey, async (_req: Request, res: Response) => {
 
     try {
 

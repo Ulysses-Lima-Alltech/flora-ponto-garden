@@ -11,9 +11,13 @@ export function InactivityController() {
 
   const { pathname } = useLocation()
   const customerId = useKioskStore(state => state.activeCustomer?.id)
+  const hasAnonymousJourney = useKioskStore(state =>
+    state.viewedProductIds.length > 0 || state.comparisonPlantIds.length > 0 || state.orderItems.length > 0)
   const isAccessPage = pathname === '/acesso' || pathname === '/clube'
-  // This key stays unchanged across every route while a customer is logged in.
-  const monitorKey = customerId ? 'customer:' + customerId : isAccessPage ? 'form' : null
+  // An anonymous visitor who walks away must not leave their journey for the next person.
+  const isAnonymousJourney = pathname !== '/' || hasAnonymousJourney
+  // Each key stays unchanged across routes, so navigation alone never restarts the deadline.
+  const monitorKey = customerId ? 'customer:' + customerId : isAccessPage ? 'form' : isAnonymousJourney ? 'anonymous' : null
   const [secondsRemaining, setSecondsRemaining] = useState<number | null>(null)
   const reconcileRef = useRef<() => void>(() => {})
   const warning = monitorKey !== null && secondsRemaining !== null
@@ -32,7 +36,8 @@ export function InactivityController() {
     if (!monitorKey) return
 
     const store = useKioskStore.getState
-    if (monitorKey === 'form') store().markInteraction()
+    // Without a customer, no listener was counting interactions: start the deadline now.
+    if (monitorKey === 'form' || monitorKey === 'anonymous') store().markInteraction()
     let timer: number | undefined
     let stopped = false
 
@@ -116,14 +121,17 @@ export function InactivityController() {
   }
 
   if (!warning) return null
+  const isVisitor = monitorKey === 'anonymous'
   return (
     <div className="inactivity-overlay" role="presentation">
       <section className="inactivity-modal" role="alertdialog" aria-modal="true" aria-labelledby="inactivity-title" aria-describedby="inactivity-description">
         <h2 id="inactivity-title">Você ainda está usando a Flora?</h2>
-        <p id="inactivity-description">Seu acesso será encerrado em {secondsRemaining} segundos para proteger suas informações.</p>
+        <p id="inactivity-description">{isVisitor
+          ? `A Flora voltará ao início em ${secondsRemaining} segundos.`
+          : `Seu acesso será encerrado em ${secondsRemaining} segundos para proteger suas informações.`}</p>
         <div>
           <TouchButton id="inactivity-continue" onClick={continueSession}>Continuar</TouchButton>
-          <TouchButton variant="secondary" onClick={endSession}>Encerrar acesso</TouchButton>
+          <TouchButton variant="secondary" onClick={endSession}>{isVisitor ? 'Voltar ao início' : 'Encerrar acesso'}</TouchButton>
         </div>
       </section>
     </div>

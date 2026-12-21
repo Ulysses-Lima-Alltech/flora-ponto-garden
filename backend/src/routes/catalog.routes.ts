@@ -1,6 +1,7 @@
 import { Router } from "express";
 import type { Response } from "express";
 import { jrsService } from "../services/jrs.service.js";
+import { requireAdminKey } from "../middleware/admin-key.js";
 
 const router = Router();
 
@@ -22,7 +23,7 @@ function handleError(error: any, res: Response) {
 // LISTAGEM DE GRUPOS
 // ==========================================
 
-router.get("/groups", async (_req, res) => {
+router.get("/groups", requireAdminKey, async (_req, res) => {
 
     try {
 
@@ -59,7 +60,7 @@ router.get("/groups", async (_req, res) => {
 // LISTAGEM DE FAMILIAS
 // ==========================================
 
-router.get("/families", async (_req, res) => {
+router.get("/families", requireAdminKey, async (_req, res) => {
 
     try {
 

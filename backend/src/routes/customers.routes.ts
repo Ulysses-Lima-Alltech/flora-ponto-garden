@@ -6,7 +6,6 @@ import { FieldValue, getFirestore, type DocumentData } from 'firebase-admin/fire
 export const customersRouter = Router()
 const CONSENT_VERSION = '2026-12-05-v2'
 const collection = 'customers_v2'
-const attempts = new Map<string, { count: number; until: number }>()
 
 function adminApp() {
   const projectId = process.env.FIREBASE_PROJECT_ID
@@ -27,16 +26,6 @@ function profile(uid: string, data: DocumentData, email: string) {
 
 customersRouter.use(async (req, res, next) => {
   res.set('Cache-Control', 'no-store')
-  const now = Date.now()
-  for (const [key, value] of attempts) if (value.until <= now) attempts.delete(key)
-  const key = req.ip || 'unknown'
-  let entry = attempts.get(key)
-  if (!entry) {
-    if (attempts.size >= 2000) { res.status(429).json({ success: false }); return }
-    entry = { count: 0, until: now + 60_000 }
-    attempts.set(key, entry)
-  }
-  if (++entry.count > 60) { res.status(429).json({ success: false }); return }
   const token = req.get('Authorization')?.match(/^Bearer ([^\s]+)$/i)?.[1]
   if (!token) { res.status(401).json({ success: false }); return }
   let app
