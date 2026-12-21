@@ -1,4 +1,4 @@
-import { GoogleAuthProvider, signInWithCredential, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
+import { EmailAuthProvider, GoogleAuthProvider, reauthenticateWithCredential, signInWithCredential, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
 import { existingKioskAuth, getKioskAuth } from '../../lib/firebaseClient'
 import { isMobileApp } from '../../lib/appVariant'
 import { getGoogleIdToken, clearGoogleState } from '../../lib/nativeGoogle'
@@ -16,11 +16,11 @@ export class CustomerAccessError extends Error {
 function check(signal: AbortSignal, epoch: number) {
   if (signal.aborted || epoch !== generation) throw new DOMException('Cancelado', 'AbortError')
 }
-async function profileRequest(user: User, path: string, signal: AbortSignal, body?: object) {
-  const token = await user.getIdToken()
+async function profileRequest(user: User, path: string, signal: AbortSignal, body?: object, method?: 'DELETE') {
+  const token = await user.getIdToken(method === 'DELETE')
   signal.throwIfAborted()
   const response = await fetch(baseUrl + '/api/customers/me' + path, {
-    method: body ? 'POST' : 'GET',
+    method: method ?? (body ? 'POST' : 'GET'),
     headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}),
     signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]), cache: 'no-store',
@@ -136,6 +136,24 @@ export const customerAccessService = {
     if (!result.data) throw new CustomerAccessError('backend', 'Não foi possível atualizar sua preferência.')
     return result.data
   },
+  /** Google account? Then deletion re-confirms with Google instead of a password. */
+  usesGoogle() {
+    return Boolean(existingKioskAuth()?.currentUser?.providerData.some(p => p.providerId === 'google.com'))
+  },
+  async deleteAccount(password: string, signal: AbortSignal) {
+    const user = getKioskAuth().currentUser
+    if (!user?.email) throw new CustomerAccessError('session', 'Entre novamente para excluir sua conta.')
+    if (user.providerData.some(p => p.providerId === 'google.com')) {
+      const token = await getGoogleIdToken()
+      signal.throwIfAborted()
+      await reauthenticateWithCredential(user, GoogleAuthProvider.credential(token))
+    } else {
+      await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password))
+    }
+    signal.throwIfAborted()
+    await profileRequest(user, '', signal, undefined, 'DELETE')
+    await endAuthSession().catch(() => undefined)
+  },
   async getPurchases(_customerId: string): Promise<CustomerPurchase[]> { return [] },
   async getPersonalizedTips(_customerId: string): Promise<PersonalizedTip[]> { return [] },
 }
@@ -147,6 +165,8 @@ export function accessErrorMessage(error: unknown) {
   if (code === 'auth/account-exists-with-different-credential') return 'Já existe uma conta com esse e-mail. Entre pelo método original.'
   if (code === 'auth/email-already-in-use') return 'Não foi possível criar esta conta. Se já possui cadastro, entre ou recupere sua senha.'
   if (['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'].includes(code ?? '')) return 'E-mail ou senha inválidos.'
+  if (code === 'auth/user-mismatch') return 'Use a mesma conta Google com que você entrou.'
+  if (code === 'auth/requires-recent-login') return 'Por segurança, entre novamente e tente excluir de novo.'
   if (code === 'auth/weak-password') return 'Escolha uma senha mais forte.'
   if (code === 'auth/too-many-requests') return 'Muitas tentativas. Aguarde e tente novamente.'
   return 'Não foi possível concluir a operação agora. Tente novamente.'
