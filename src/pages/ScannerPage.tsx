@@ -20,6 +20,8 @@ export function ScannerPage() {
   const [scannerAvailability, setScannerAvailability] = useState<{ available: boolean; reason?: string }>({ available: false })
   const [isScanning, setScanning] = useState(false)
   const isResolvingRef = useRef(false)
+  const isScanningRef = useRef(false)
+  const autoStartedRef = useRef(false)
   const scannerService = getScannerService()
 
   useEffect(() => {
@@ -71,6 +73,8 @@ export function ScannerPage() {
   }
 
   const handleScannerScan = async () => {
+    if (isScanningRef.current) return
+    isScanningRef.current = true
     setFeedback('')
     setScanning(true)
     try {
@@ -84,9 +88,20 @@ export function ScannerPage() {
         : 'Não foi possível acessar a câmera. Verifique a permissão do app e tente novamente.'))
     } finally {
       await scannerService.stop()
+      isScanningRef.current = false
       setScanning(false)
     }
   }
+  const handleScannerScanRef = useRef(handleScannerScan)
+  useEffect(() => { handleScannerScanRef.current = handleScannerScan })
+
+  // Totem: arm the Gertec reader as soon as the page opens, once per visit.
+  // A cancelled or failed read waits for "Tentar novamente".
+  useEffect(() => {
+    if (scannerMode !== 'gertec' || !scannerAvailability.available || autoStartedRef.current) return
+    autoStartedRef.current = true
+    void handleScannerScanRef.current()
+  }, [scannerAvailability.available])
 
   return (
     <section className="content-page scanner-page">
@@ -95,7 +110,7 @@ export function ScannerPage() {
       <div className="scanner-hint">
         <ScanBarcode aria-hidden="true" />
         <p><b>{scannerModeLabels[scannerMode]}</b>{scannerMode === 'gertec'
-          ? ' configurado como método principal. Toque para iniciar a leitura nativa; use o modo keyboard apenas como fallback técnico explícito.'
+          ? ' pronto: aproxime o código de barras do leitor. Se a leitura for interrompida, toque em Iniciar leitor Gertec.'
           : scannerMode === 'keyboard'
             ? ' configurado como fallback. Aponte o leitor e finalize com Enter, ou digite manualmente.'
             : ' configurada como método principal para celular.'}</p>
