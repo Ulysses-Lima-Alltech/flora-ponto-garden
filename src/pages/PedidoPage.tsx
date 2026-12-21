@@ -63,7 +63,7 @@ export function PedidoPage() {
       {rows.map(({ product, quantity }) => (
         <article className="order-item" key={product.id}>
           <CatalogProductImage src={product.image} alt="" />
-          <div><span>{product.categoryLabel}</span><strong>{product.name}</strong><small className="order-item-price">{typeof product.salePrice === 'number' ? formatUnitPrice(product.salePrice, product.unit) : 'Preço a confirmar com o vendedor'}</small></div>
+          <div><span>{product.categoryLabel}</span><strong>{product.name}</strong><small className="order-item-price">{typeof product.salePrice === 'number' ? formatUnitPrice(product.salePrice, product.unit) : 'Valor a confirmar com o vendedor'}</small></div>
           <div className="order-item-controls">
             <button type="button" aria-label="Diminuir quantidade" onClick={() => decrementOrderItem(product.id)} disabled={quantity <= 1}><Minus aria-hidden="true" /></button>
             <b>{quantity}</b>
@@ -76,7 +76,7 @@ export function PedidoPage() {
     {pricedRows.length > 0 && <div className="order-total" role="status">
       <span>{pricedRows.length === rows.length ? 'Total estimado' : `Total estimado de ${pricedRows.length} de ${rows.length} produtos`}</span>
       <strong>{formatPrice(estimatedTotal)}</strong>
-      <small>Valores de referência. O preço final é confirmado pelo vendedor.</small>
+      <small>Valores de referência. O valor final é confirmado pelo vendedor.</small>
     </div>}
     <div className="page-section-actions">
       <TouchButton variant="ghost" onClick={clearOrder}><Trash2 aria-hidden="true" />Limpar lista</TouchButton>
