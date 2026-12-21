@@ -16,6 +16,9 @@ export interface Product {
   searchText: string
   jrsId?: number
   codPro?: string
+  /** Preco de venda ao consumidor (JRS), em reais. null quando nao confirmado. */
+  salePrice?: number | null
+  unit?: string
   currentStock?: number | null
   active?: boolean
   available?: boolean

@@ -1,9 +1,11 @@
 import { applicationDefault, getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 
-// Only normalized, price-free official product data enters this cache.
+// Only normalized official product data enters this cache: sale price yes, cost price never.
 const COLLECTION = 'commercial_cache';
 const FRESH_MS = 5 * 60_000;
+// A stale sale price is still shown for a while; older ones wait for the ERP refresh.
+const PRICE_MAX_AGE_MS = 24 * 60 * 60_000;
 const WAIT_MS = 5_000;
 const UPSTREAM_MS = 15_000;
 const BREAK_MS = 60_000;
@@ -98,11 +100,18 @@ function isFresh(product: Product) {
     return Number.isFinite(time) && Date.now() >= time && Date.now() - time < FRESH_MS;
 }
 
+function priceIsRecent(product: Product) {
+    const time = Date.parse(product.fetchedAt ?? '');
+    return Number.isFinite(time) && Date.now() >= time && Date.now() - time < PRICE_MAX_AGE_MS;
+}
+
 function present(product: Product): Product {
     const fresh = isFresh(product);
+    const salePrice = typeof product.salePrice === 'number' && priceIsRecent(product) ? product.salePrice : null;
     return {
         ...product,
         cacheStatus: fresh ? 'fresh' : 'stale',
+        salePrice,
         availabilityConfirmed: fresh && product.availabilityConfirmed === true,
         currentStock: fresh ? product.currentStock ?? null : null,
         active: fresh ? product.active ?? null : null,
@@ -173,7 +182,13 @@ export async function lookupCommercialProduct(
         const product = stored.product;
         if (!isFresh(product)) {
             // Use the canonical reference when refreshing a known alias.
-            void refresh(`reference:${product.codRef}`, signal => loadReference(product.codRef, signal)).catch(() => undefined);
+            const task = refresh(`reference:${product.codRef}`, signal => loadReference(product.codRef, signal));
+            void task.catch(() => undefined);
+            // Without a usable price, wait briefly for the ERP instead of showing "price unavailable".
+            if (present(product).salePrice === null) {
+                const updated = await withDeadline(task, Math.max(1, WAIT_MS - (Date.now() - start))).catch(() => null);
+                if (updated) return present(updated);
+            }
         }
         return present(product);
     }

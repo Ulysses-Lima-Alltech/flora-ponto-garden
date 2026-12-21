@@ -12,6 +12,12 @@ void warmCommercialCache();
 // PADRONIZACAO DOS DADOS DO PRODUTO
 // ==========================================
 
+function normalizePrice(value: unknown): number | null {
+    return typeof value === "number" && Number.isFinite(value) && value > 0
+        ? Math.round(value * 100) / 100
+        : null;
+}
+
 function normalizeProduct(product: any) {
 
     return {
@@ -27,6 +33,8 @@ function normalizeProduct(product: any) {
 
         unit: product.unit,
 
+        // Somente o preco de venda ao consumidor; custo e atacado nunca saem do backend.
+        salePrice: normalizePrice(product.salePrice),
 
         currentStock: product.currentStock ?? null,
 
