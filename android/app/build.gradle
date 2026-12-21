@@ -1,5 +1,24 @@
 apply plugin: 'com.android.application'
 
+// Chave de upload da Google Play. Os segredos ficam fora do Git:
+// android/keystore.properties (veja keystore.properties.example) ou variaveis
+// de ambiente FLORA_UPLOAD_STORE_FILE, FLORA_UPLOAD_STORE_PASSWORD,
+// FLORA_UPLOAD_KEY_ALIAS e FLORA_UPLOAD_KEY_PASSWORD.
+def uploadSigning = new Properties()
+def uploadSigningFile = rootProject.file('keystore.properties')
+if (uploadSigningFile.isFile()) {
+    uploadSigningFile.withInputStream { uploadSigning.load(it) }
+}
+def signingValue = { String key, String envName ->
+    def value = System.getenv(envName) ?: uploadSigning.getProperty(key)
+    return value?.trim() ? value.trim() : null
+}
+def uploadStoreFile = signingValue('storeFile', 'FLORA_UPLOAD_STORE_FILE')
+def uploadStorePassword = signingValue('storePassword', 'FLORA_UPLOAD_STORE_PASSWORD')
+def uploadKeyAlias = signingValue('keyAlias', 'FLORA_UPLOAD_KEY_ALIAS')
+def uploadKeyPassword = signingValue('keyPassword', 'FLORA_UPLOAD_KEY_PASSWORD')
+def hasUploadSigning = uploadStoreFile && uploadStorePassword && uploadKeyAlias && uploadKeyPassword
+
 android {
     namespace = "br.com.pontogarden.flora"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -21,15 +40,30 @@ android {
         mobile {
             dimension "device"
             applicationIdSuffix ".mobile"
-            versionCode 2
-            versionName "1.0.1"
+            // Cada envio para a Play precisa de um versionCode maior que o anterior.
+            // Pode ser sobrescrito sem editar o arquivo: -PfloraVersionCode=3 -PfloraVersionName=1.0.2
+            versionCode((project.findProperty('floraVersionCode') ?: '2') as int)
+            versionName((project.findProperty('floraVersionName') ?: '1.0.1') as String)
         }
         totem {
             dimension "device"
         }
     }
+    signingConfigs {
+        if (hasUploadSigning) {
+            upload {
+                storeFile rootProject.file(uploadStoreFile)
+                storePassword uploadStorePassword
+                keyAlias uploadKeyAlias
+                keyPassword uploadKeyPassword
+            }
+        }
+    }
     buildTypes {
         release {
+            if (hasUploadSigning) {
+                signingConfig signingConfigs.upload
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
@@ -88,6 +122,19 @@ android.applicationVariants.all { variant ->
         }
     }
     variant.preBuildProvider.configure { dependsOn validateWebAssets }
+    if (variant.buildType.name == 'release' && flavor == 'mobile') {
+        def checkSigning = tasks.register("check${variant.name.capitalize()}UploadSigning") {
+            doLast {
+                if (!hasUploadSigning) {
+                    throw new GradleException("Assinatura de release ausente. Crie android/keystore.properties a partir de android/keystore.properties.example (ou defina FLORA_UPLOAD_*). Veja docs/play-store.md.")
+                }
+                if (!rootProject.file(uploadStoreFile).isFile()) {
+                    throw new GradleException("Keystore de upload nao encontrado em ${rootProject.file(uploadStoreFile)}.")
+                }
+            }
+        }
+        variant.preBuildProvider.configure { dependsOn checkSigning }
+    }
     if (variant.flavorName == 'totem') {
         variant.preBuildProvider.configure {
             dependsOn tasks.named('checkGertecSdkAar')

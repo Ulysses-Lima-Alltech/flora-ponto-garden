@@ -60,3 +60,7 @@ __pycache__/
 *.njsproj
 *.sln
 *.sw?
+
+# Upload signing secrets (see android/keystore.properties.example)
+android/keystore.properties
+keystore.properties

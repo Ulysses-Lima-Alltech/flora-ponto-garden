@@ -34,6 +34,8 @@ export function AccessPage({ club = false }: { club?: boolean }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [canResend, setCanResend] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
   const pending = useRef<AbortController | null>(null)
   const live = useRef(true)
 
@@ -153,6 +155,22 @@ export function AccessPage({ club = false }: { club?: boolean }) {
     finally { finish(controller) }
   }
 
+  async function deleteAccount() {
+    const google = customerAccessService.usesGoogle()
+    if (!google && !password) { setDeleteError('Digite sua senha para confirmar a exclusão.'); return }
+    const controller = begin()
+    if (!controller) return
+    setDeleteError('')
+    try {
+      await customerAccessService.deleteAccount(password, controller.signal)
+      if (controller.signal.aborted) return
+      clearSecrets(); setDeleting(false); endSession()
+      navigate('/', { replace: true })
+    } catch (err) {
+      if (!controller.signal.aborted) { setDeleteError(accessErrorMessage(err)); clearSecrets() }
+    } finally { finish(controller) }
+  }
+
   const title = club ? 'Clube de descontos' : 'Meu acesso'
   if (customer) {
     const favorites = favoriteIds.map(getProductById).filter((item): item is Product => Boolean(item))
@@ -167,6 +185,20 @@ export function AccessPage({ club = false }: { club?: boolean }) {
         {error && <p className="club-error" role="alert">{error}</p>}
       </div>
       <CustomerAccountPanel customer={customer} purchases={[]} tips={[]} recommendedProducts={[]} favoriteProducts={favorites} viewedProducts={viewed} isLoading={false} onEndAccess={() => void leave()} />
+      <div className="club-panel account-delete-panel">
+        <h2>Excluir minha conta</h2>
+        <p className="club-privacy">Apaga definitivamente seu login e seu cadastro (nome, e-mail, WhatsApp e autorizações). Essa ação não pode ser desfeita.</p>
+        {!deleting
+          ? <TouchButton type="button" variant="ghost" disabled={busy} onClick={() => { setDeleting(true); setDeleteError(''); clearSecrets() }}>Excluir minha conta</TouchButton>
+          : <form autoComplete="off" onSubmit={event => { event.preventDefault(); void deleteAccount() }}>
+            {customerAccessService.usesGoogle()
+              ? <p>Para confirmar, escolha novamente sua conta Google.</p>
+              : <label className="club-field">Sua senha<input required type="password" autoComplete="off" autoCapitalize="none" spellCheck={false} value={password} onChange={e => setPassword(e.target.value)} disabled={busy} /></label>}
+            {deleteError && <p className="club-error" role="alert">{deleteError}</p>}
+            <TouchButton type="submit" disabled={busy}>{busy ? 'Excluindo...' : 'Confirmar exclusão definitiva'}</TouchButton>
+            <TouchButton type="button" variant="secondary" disabled={busy} onClick={() => { setDeleting(false); setDeleteError(''); clearSecrets() }}>Cancelar</TouchButton>
+          </form>}
+      </div>
     </section>
   }
   const registering = mode === 'register' || mode === 'complete' || mode === 'google-complete'
@@ -187,7 +219,7 @@ export function AccessPage({ club = false }: { club?: boolean }) {
       </>}
       {registering && <>
         <label className="club-consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} disabled={busy} /><span>Autorizo o Ponto Garden a enviar ofertas, novidades e convites para workshops pelo WhatsApp. Posso cancelar quando quiser.</span></label>
-        <p className="club-privacy">O cadastro é opcional. Para excluir seus dados, procure a equipe do Ponto Garden.</p>
+        <p className="club-privacy">O cadastro é opcional. Você pode excluir sua conta a qualquer momento em Meu acesso.</p>
       </>}
       {error && <p className="club-error" role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}

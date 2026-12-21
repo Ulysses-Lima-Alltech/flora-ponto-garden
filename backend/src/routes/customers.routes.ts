@@ -116,3 +116,25 @@ customersRouter.post('/me/consent', async (req, res) => {
     res.status(503).json({ success: false })
   }
 })
+
+// Exclusao de conta (exigencia da Google Play e direito do titular na LGPD).
+// Apaga o perfil em customers_v2 e o usuario do Firebase Auth. O ID token precisa
+// ser recente (login nos ultimos 10 minutos) para evitar exclusao com sessao antiga.
+const RECENT_LOGIN_SECONDS = 10 * 60
+customersRouter.delete('/me', async (_req, res) => {
+  const identity = res.locals.identity as DecodedIdToken
+  if (Date.now() / 1000 - identity.auth_time > RECENT_LOGIN_SECONDS) {
+    res.status(401).json({ success: false, code: 'REAUTH_REQUIRED' }); return
+  }
+  try {
+    const app = adminApp()
+    await getFirestore(app).collection(collection).doc(identity.uid).delete()
+    try { await getAuth(app).deleteUser(identity.uid) }
+    catch (error) { if ((error as { code?: string }).code !== 'auth/user-not-found') throw error }
+    console.info('[FLORA] Conta excluida a pedido do titular.')
+    res.json({ success: true })
+  } catch {
+    console.error('[FLORA] Falha ao excluir conta.')
+    res.status(503).json({ success: false })
+  }
+})
